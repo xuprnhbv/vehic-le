@@ -50,14 +50,9 @@
   </main>
 
   <script src="perks.js"></script>
+  <script src="breakdown.js"></script>
+  <script src="reveal.js"></script>
   <script>
-    function pulseClassFor(points) {
-      if (points >= 20) return "pulse-high";
-      if (points >= 10) return "pulse-mid";
-      if (points >= 3)  return "pulse-low";
-      return "pulse-min";
-    }
-
     // Israel calendar day ('YYYY-MM-DD') of a UTC SQLite timestamp — the same day
     // boundary the server uses for streaks and streak_saves.day.
     const israelDay = (utc) =>
@@ -92,7 +87,7 @@
         }
         const { rolls, totalScore, streakSavers = 0, saves = [] } = await res.json();
         const banner = document.getElementById("totalScoreBanner");
-        document.getElementById("totalScoreValue").textContent = totalScore.toLocaleString("he-IL");
+        Reveal.countUp(document.getElementById("totalScoreValue"), 0, totalScore, 900, (v) => v.toLocaleString("he-IL"));
         document.getElementById("saversBalance").textContent =
           `🛡️ ${streakSavers} ${streakSavers === 1 ? "מגן רצף" : "מגיני רצף"} במלאי`;
         banner.classList.remove("hidden");
@@ -110,88 +105,20 @@
           while (pendingSaves.length && pendingSaves[0] > rowDay) {
             tbody.appendChild(saveRow(pendingSaves.shift()));
           }
-          const date = new Date(row.createdAt.replace(" ", "T") + "Z").toLocaleString("he-IL");
+          const date = new Date(row.createdAt.replace(" ", "T") + "Z").toLocaleString("he-IL", { dateStyle: "short", timeStyle: "short" });
           const tr = document.createElement("tr");
-          tr.className = "roll-row";
+          tr.className = "roll-row row-in";
+          tr.style.setProperty("--i", tbody.childElementCount);
           tr.innerHTML = `
-            <td>${date}</td>
-            <td class="mono">${row.plate}</td>
+            <td><span class="roll-date">${date}</span></td>
+            <td><span class="plate-tag">${row.plate}</span></td>
             <td><span class="tier-pill tier-${row.tier.toLowerCase()}">${row.tier}</span></td>
             <td class="mono">${row.score}</td>
-            <td class="expand-toggle">▾</td>`;
+            ${row.payload ? Breakdown.EXPAND_CELL : "<td></td>"}`;
           tbody.appendChild(tr);
 
           if (row.payload) {
-            const detailTr = document.createElement("tr");
-            detailTr.className = "roll-detail hidden";
-            const td = document.createElement("td");
-            td.colSpan = 5;
-            const dl = document.createElement("dl");
-            dl.className = "roll-breakdown";
-            for (const f of row.payload.fields) {
-              const dt = document.createElement("dt");
-              dt.textContent = f.label;
-              const dd = document.createElement("dd");
-              const valSpan = document.createElement("span");
-              valSpan.className = "field-value";
-              valSpan.textContent = f.value;
-              dd.appendChild(valSpan);
-              if (f.points) {
-                const pts = document.createElement("span");
-                pts.className = `field-points ${pulseClassFor(f.points)}`;
-                pts.textContent = `+${f.points}`;
-                dd.appendChild(pts);
-              }
-              dl.append(dt, dd);
-            }
-            if (row.payload.platePerks && row.payload.platePerks.length > 0) {
-              const dt = document.createElement("dt");
-              dt.textContent = "בונוס לוחית";
-              const dd = document.createElement("dd");
-              const chips = document.createElement("span");
-              chips.className = "field-value perk-chips";
-              row.payload.platePerks.forEach((p) => {
-                chips.appendChild(Perks.createChip(p.name, p.pts, { pop: true }));
-              });
-              const totalPts = row.payload.platePerks.reduce((s, p) => s + p.pts, 0);
-              const pts = document.createElement("span");
-              pts.className = `field-points pulse-high`;
-              pts.textContent = `+${totalPts}`;
-              dd.append(chips, pts);
-              dl.append(dt, dd);
-            }
-            if (row.payload.streak > 1 && row.payload.streakBonus > 0) {
-              const dt = document.createElement("dt");
-              dt.textContent = "רצף ימים";
-              const dd = document.createElement("dd");
-              const valSpan = document.createElement("span");
-              valSpan.className = "field-value";
-              valSpan.textContent = `🔥 ${row.payload.streak} ימים`;
-              const pts = document.createElement("span");
-              pts.className = `field-points ${pulseClassFor(row.payload.streakBonus)}`;
-              pts.textContent = `+${row.payload.streakBonus}`;
-              dd.append(valSpan, pts);
-              dl.append(dt, dd);
-            }
-            if (row.payload.saverEarned) {
-              const dt = document.createElement("dt");
-              dt.textContent = "מגן רצף";
-              const dd = document.createElement("dd");
-              const valSpan = document.createElement("span");
-              valSpan.className = "field-value";
-              valSpan.textContent = `🛡️ +1 על ${row.payload.streak} ימים ברצף`;
-              dd.appendChild(valSpan);
-              dl.append(dt, dd);
-            }
-            td.appendChild(dl);
-            detailTr.appendChild(td);
-            tbody.appendChild(detailTr);
-
-            tr.addEventListener("click", () => {
-              const open = !detailTr.classList.contains("hidden");
-              detailTr.classList.toggle("hidden", open);
-              tr.querySelector(".expand-toggle").textContent = open ? "▾" : "▴";
-            });
+            Breakdown.attachDetail(tr, Breakdown.buildBreakdownDl(row.payload, { streak: true }));
           }
         }
       } catch {

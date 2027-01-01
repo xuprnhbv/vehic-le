@@ -6,16 +6,10 @@
 window.Reveal = (function () {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  // Local tier thresholds — used ONLY to animate the badge as the running total
-  // climbs during the count-up. The server still sends the authoritative final tier.
-  function tierFor(score) {
-    if (score >= 58) return "S";
-    if (score >= 40) return "A";
-    if (score >= 32) return "B";
-    if (score >= 25) return "C";
-    if (score >= 17) return "D";
-    return "F";
-  }
+  // Local tier thresholds — used ONLY to animate the gauge as the running total climbs
+  // during the count-up. The server still sends the authoritative final tier.
+  const TIERS = [["F", 0], ["D", 17], ["C", 25], ["B", 32], ["A", 40], ["S", 58]];
+  const tierFor = (score) => TIERS.findLast(([, min]) => score >= min)?.[0] ?? "F";
 
   function pulseClassFor(points) {
     if (points >= 20) return "pulse-high";
@@ -33,10 +27,9 @@ window.Reveal = (function () {
     return 1;
   }
 
-  // One flame per ~tier so the icon row visibly grows with the streak.
-  function streakFlames(tier) {
-    return "🔥".repeat(tier);
-  }
+  // One flame per tier, so the row visibly grows with the streak.
+  const FLAME = `<svg class="flame" viewBox="0 0 24 30" aria-hidden="true"><path class="flame-outer" d="M12.8 1c.9 5-5.9 8.1-8.3 13.3C1.2 21.5 5 29 12 29s11-6 9.7-12.4c-.6-3-2.200-5.200-3.700-7-.2 2.200-1 3.700-2.400 4.600C16.300 9.3 16 4.4 12.800 1Z"/><path class="flame-inner" d="M12.6 14c.2 2.800-4.100 4.600-4.100 8.900 0 2.700 1.600 4.600 3.700 4.600s4-1.800 3.900-4.600c0-3.400-2.300-5.400-3.500-8.900Z"/></svg>`;
+  const streakFlames = (tier) => FLAME.repeat(tier);
 
   // Streak-saver lines for the banner: savers spent on missed days since the last
   // roll, and one earned by this roll (every 10 days). Empty when neither happened.
@@ -83,9 +76,14 @@ window.Reveal = (function () {
     if (animate) {
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       el.classList.add("streak-in");
+      keepInView(el);
       await countUp(bonusEl, 0, bonus, 600, (v) => `+${v}`);
       el.classList.add("streak-pop");
-      setTimeout(() => el.classList.remove("streak-pop"), 700);
+      if (tier >= 2) {
+        window.Scene?.sparks(el.querySelector(".streak-flames"), {
+          color: tier >= 4 ? "#f87171" : "#fb923c", count: 8 * tier, power: 0.5 + tier * 0.12,
+        });
+      }
     } else {
       el.classList.add("streak-in");
       bonusEl.textContent = `+${bonus}`;
@@ -124,14 +122,15 @@ window.Reveal = (function () {
       .join("\n");
   }
 
-  function countUp(el, from, to, duration, format) {
+  // Calls onValue(v, progress) every frame; lands exactly on `to`. Instant when reduced
+  // motion is on.
+  function tween(from, to, duration, onValue) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) duration = 0;
     return new Promise((resolve) => {
       const start = performance.now();
       function frame(now) {
-        const t = Math.min(1, (now - start) / duration);
-        const eased = 1 - (1 - t) * (1 - t); // easeOutQuad
-        const v = Math.round(from + (to - from) * eased);
-        el.textContent = format(v);
+        const t = duration ? Math.min(1, Math.max(0, (now - start) / duration)) : 1;
+        onValue(from + (to - from) * (1 - (1 - t) ** 3), t);
         if (t < 1) requestAnimationFrame(frame);
         else resolve();
       }
@@ -139,15 +138,64 @@ window.Reveal = (function () {
     });
   }
 
+  const countUp = (el, from, to, duration, format) =>
+    tween(from, to, duration, (v) => { el.textContent = format(Math.round(v)); });
+
+  // ── Plate digits ─────────────────────────────────────────────────────────────
+  // Fixed-width cells, identical to the slot windows, so swapping reels for final digits
+  // never shifts the plate. Pass null for the blank, not-yet-rolled plate.
+  function renderPlate(plateEl, display) {
+    plateEl.textContent = "";
+    for (const c of display ?? "???-??-???") {
+      const cell = document.createElement("span");
+      cell.className = c === "-" ? "plate-sep" : c === "?" ? "plate-digit is-blank" : "plate-digit";
+      cell.textContent = c === "?" ? "" : c;
+      plateEl.appendChild(cell);
+    }
+  }
+
+  // ── Rev gauge ────────────────────────────────────────────────────────────────
+  // Each tier is a zone on the dial, sized by its real score range. Scores past the top
+  // of the scale peg the needle at the redline.
+  const DIAL = { max: 76, start: 150, sweep: 240 };
+  const dialAngle = (score) => DIAL.start + DIAL.sweep * Math.min(score / DIAL.max, 1);
+
+  function polar(r, deg) {
+    const a = (deg * Math.PI) / 180;
+    return `${(120 + r * Math.cos(a)).toFixed(2)} ${(116 + r * Math.sin(a)).toFixed(2)}`;
+  }
+
+  function gaugeSvg() {
+    const zones = TIERS.map(([tier, min], i) => {
+      const a = dialAngle(min) + 1.4;
+      const b = dialAngle(TIERS[i + 1]?.[1] ?? DIAL.max) - 1.4;
+      const label = polar(106, (a + b) / 2).split(" ");
+      return `
+        <path class="zone tier-${tier.toLowerCase()}" d="M${polar(86, a)}A86 86 0 0 1 ${polar(86, b)}"/>
+        <text class="zone-label tier-${tier.toLowerCase()}" x="${label[0]}" y="${label[1]}">${tier}</text>`;
+    }).join("");
+    let ticks = "";
+    for (let i = 0; i <= 24; i++) {
+      const a = DIAL.start + (DIAL.sweep / 24) * i;
+      ticks += `M${polar(74, a)}L${polar(i % 4 ? 70 : 64, a)}`;
+    }
+    return `
+      <svg class="gauge" viewBox="0 0 240 200" aria-hidden="true">
+        ${zones}
+        <path class="gauge-ticks" d="${ticks}"/>
+        <g class="gauge-shake"><path class="gauge-needle" d="M108 112.5 198 115.3v1.400L108 119.5Z"/></g>
+        <circle class="gauge-hub" cx="120" cy="116" r="9"/>
+      </svg>`;
+  }
+
   function ensureRatingNode(resultEl) {
     let rating = document.getElementById("rating");
     if (!rating) {
       rating = document.createElement("div");
       rating.id = "rating";
-      rating.className = "rating";
       rating.innerHTML = `
         <div class="rating-label">דירוג נדירות</div>
-        <div class="rating-badge"></div>
+        <div class="gauge-wrap">${gaugeSvg()}<div class="rating-score"></div></div>
         <div class="rating-tier tier-pill"></div>
       `;
       resultEl.insertBefore(rating, resultEl.firstChild);
@@ -155,165 +203,187 @@ window.Reveal = (function () {
     return rating;
   }
 
-  async function revealScoring(payload, { resultEl, resultFields }) {
+  function setNeedle(rating, score) {
+    rating.querySelector(".gauge-needle")
+      .setAttribute("transform", `rotate(${dialAngle(Math.max(0, score))} 120 116)`);
+  }
+
+  // Colours the whole rating block and lights every zone up to `tier`.
+  function setTier(rating, tier) {
+    rating.className = `rating tier-${tier.toLowerCase()}`;
+    const reached = TIERS.findIndex(([t]) => t === tier);
+    rating.querySelectorAll(".zone").forEach((z, i) => z.classList.toggle("is-lit", i <= reached));
+    const pill = rating.querySelector(".rating-tier");
+    pill.className = `rating-tier tier-pill tier-${tier.toLowerCase()}`;
+    pill.textContent = tier;
+  }
+
+  // Needle kicks past the mark and settles back; the number climbs without overshoot.
+  function revTo(rating, from, to, duration) {
+    const scoreEl = rating.querySelector(".rating-score");
+    return tween(from, to, duration, (v, t) => {
+      const kick = Math.sin(t * Math.PI) * Math.min(5, (to - from) * 0.35);
+      setNeedle(rating, v + kick);
+      scoreEl.textContent = Math.round(v);
+    });
+  }
+
+  // One label/value row. `hidden` rows wait for the reveal to un-hide them.
+  function addRow(resultFields, label, hidden) {
+    const dt = document.createElement("dt");
+    dt.textContent = label;
+    const dd = document.createElement("dd");
+    for (const el of [dt, dd]) el.classList.add(hidden ? "field-hidden" : "field-revealed");
+    resultFields.append(dt, dd);
+    return { dt, dd };
+  }
+
+  function addFieldRow(resultFields, field, hidden) {
+    const row = addRow(resultFields, field.label, hidden);
+    const value = document.createElement("span");
+    value.className = "field-value";
+    value.textContent = field.value;
+    const points = field.points ?? 0;
+    const pointsEl = document.createElement("span");
+    pointsEl.className = hidden ? "field-points" : `field-points ${pulseClassFor(points)}`;
+    pointsEl.textContent = hidden ? "+0" : `+${points}`;
+    row.dd.append(value, pointsEl);
+    return { ...row, field, points, pointsEl };
+  }
+
+  function addPerkRow(resultFields, perks, hidden) {
+    const row = addRow(resultFields, "בונוס לוחית", hidden);
+    row.dd.classList.add("perk-dd");
+    const wrap = document.createElement("span");
+    wrap.className = "field-value perk-chips";
+    const chips = perks.map((p) => Perks.createChip(p.name, p.pts, { pop: !hidden }));
+    wrap.append(...chips);
+    row.dd.append(wrap);
+    return { ...row, chips };
+  }
+
+  const show = ({ dt, dd }) => {
+    dt.classList.add("field-revealed");
+    dd.classList.add("field-revealed");
+  };
+
+  const keepInView = (el) => el.scrollIntoView({
+    block: "nearest",
+    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+  });
+
+  const flightColor = (points) =>
+    points >= 20 ? "#fde047" : points >= 10 ? "#c084fc" : points >= 3 ? "#60a5fa" : "#94a3b8";
+
+  // `onField(field)` fires as each row lands, so the page can react to it (the car takes
+  // on its real colour when the colour row appears).
+  async function revealScoring(payload, { resultEl, resultFields, onField }) {
     resultFields.innerHTML = "";
-    const rows = [];
-    for (const field of payload.fields) {
-      const dt = document.createElement("dt");
-      dt.textContent = field.label;
-      dt.classList.add("field-hidden");
+    resultEl.querySelector(".streak")?.remove();
+    const rows = payload.fields.map((f) => addFieldRow(resultFields, f, true));
+    const perks = payload.platePerks ?? [];
+    const perkRow = perks.length ? addPerkRow(resultFields, perks, true) : null;
 
-      const dd = document.createElement("dd");
-      dd.classList.add("field-hidden");
-      const valueSpan = document.createElement("span");
-      valueSpan.className = "field-value";
-      valueSpan.textContent = field.value;
-      const pointsSpan = document.createElement("span");
-      pointsSpan.className = "field-points";
-      pointsSpan.textContent = "+0";
-      dd.append(valueSpan, pointsSpan);
-
-      resultFields.append(dt, dd);
-      rows.push({ dt, dd, pointsSpan, points: field.points ?? 0 });
+    // A phone can't fit the car and the colour row at once, so paint the car first, while
+    // it's still on screen.
+    const colour = payload.fields.find((f) => f.label === "צבע");
+    if (colour && matchMedia("(max-width: 760px), (max-height: 600px)").matches) {
+      onField?.(colour);
+      if (document.querySelector(".is-painted")) await sleep(1000);
     }
 
-    // Plate perks row (only if any matched)
-    let perkRow = null;
-    if (payload.platePerks.length > 0) {
-      const dt = document.createElement("dt");
-      dt.textContent = "בונוס לוחית";
-      dt.classList.add("field-hidden");
-      const dd = document.createElement("dd");
-      dd.classList.add("field-hidden", "perk-dd");
-      const chipsWrap = document.createElement("span");
-      chipsWrap.className = "field-value perk-chips";
-      payload.platePerks.forEach((p) => {
-        chipsWrap.appendChild(Perks.createChip(p.name, p.pts));
-      });
-      const totalPts = payload.platePerks.reduce((s, p) => s + p.pts, 0);
-      dd.append(chipsWrap);
-      resultFields.append(dt, dd);
-      perkRow = { dt, dd, points: totalPts };
-    }
-
-    // Show badge at 0 from the start; accumulate score live
     const rating = ensureRatingNode(resultEl);
-    const badge = rating.querySelector(".rating-badge");
-    badge.className = "rating-badge tier-f";
-    badge.textContent = "0";
-    const tierPill = rating.querySelector(".rating-tier");
-    tierPill.className = "rating-tier tier-pill tier-f";
-    tierPill.textContent = "F";
-
+    const gauge = rating.querySelector(".gauge-wrap");
+    setTier(rating, "F");
+    setNeedle(rating, 0);
+    rating.querySelector(".rating-score").textContent = "0";
     resultEl.classList.remove("hidden");
-    // Force a paint so the initial .field-hidden state commits before we trigger the transition.
-    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    // Scroll only as far as each piece needs, so the car stays on screen long enough to
+    // be seen taking on its colour.
+    keepInView(rating);
 
-    let runningScore = 0;
-    let currentTier = "F";
+    // Ignition: the needle sweeps the whole dial and drops back, like a real cluster.
+    await tween(0, DIAL.max, 380, (v) => setNeedle(rating, v));
+    await tween(DIAL.max, 0, 320, (v) => setNeedle(rating, v));
 
-    function applyTierIfChanged(newScore) {
-      const newTier = tierFor(newScore);
-      if (newTier !== currentTier) {
-        currentTier = newTier;
-        badge.className = `rating-badge tier-${newTier.toLowerCase()} badge-tier-up`;
-        setTimeout(() => badge.classList.remove("badge-tier-up"), 550);
-        tierPill.className = `rating-tier tier-pill tier-${newTier.toLowerCase()} tier-pop`;
-        tierPill.textContent = newTier;
-        setTimeout(() => tierPill.classList.remove("tier-pop"), 550);
-      }
+    let score = 0;
+    let tier = "F";
+    async function add(points, duration) {
+      const from = score;
+      score += points;
+      await revTo(rating, from, score, duration);
+      const next = tierFor(score);
+      if (next === tier) return;
+      tier = next;
+      setTier(rating, tier);
+      void rating.offsetWidth; // restart the flip when tiers change back to back
+      rating.classList.add("tier-up");
+      window.Scene?.sparks(rating.querySelector(".rating-tier"), {
+        color: Scene.TIER_COLORS[tier], count: 16, power: 0.8,
+      });
     }
 
     for (const row of rows) {
-      row.dt.classList.add("field-revealed");
-      row.dd.classList.add("field-revealed");
-      await sleep(80);
-      const prevScore = runningScore;
-      runningScore += row.points;
-      await Promise.all([
-        countUp(row.pointsSpan, 0, row.points, 280, (v) => `+${v}`),
-        countUp(badge, prevScore, runningScore, 280, (v) => `${v}`),
-      ]);
-      row.pointsSpan.classList.add(pulseClassFor(row.points));
-      applyTierIfChanged(runningScore);
-      await sleep(110);
+      show(row);
+      keepInView(row.dd);
+      onField?.(row.field);
+      await countUp(row.pointsEl, 0, row.points, 140, (v) => `+${v}`);
+      row.pointsEl.classList.add(pulseClassFor(row.points));
+      if (row.points >= 3) {
+        await window.Scene?.fly(row.pointsEl, gauge, {
+          color: flightColor(row.points), count: row.points >= 10 ? 4 : 2,
+        });
+      }
+      await add(row.points, 220);
+      await sleep(40);
     }
 
     if (perkRow) {
-      perkRow.dt.classList.add("field-revealed");
-      perkRow.dd.classList.add("field-revealed");
-      await sleep(80);
-      // Chips pop in one by one
-      const chips = perkRow.dd.querySelectorAll(".perk-chip");
-      for (const chip of chips) {
+      show(perkRow);
+      keepInView(perkRow.dd);
+      await sleep(120);
+      // Every perk pops, then pays into the gauge on its own. The beat shortens as perks
+      // pile up, so a plate with sixteen of them takes no longer than one with five.
+      const beat = Math.min(560, 2800 / perks.length);
+      for (let i = 0; i < perks.length; i++) {
+        const chip = perkRow.chips[i];
         chip.classList.add("perk-chip-pop");
-        await sleep(180);
+        window.Scene?.fly(chip, gauge, { color: "#fde047", count: 3 });
+        await sleep(beat * 0.55);
+        await add(perks[i].pts, beat * 0.45);
       }
-      await sleep(80);
-      const prevScore = runningScore;
-      runningScore += perkRow.points;
-      await countUp(badge, prevScore, runningScore, 400, (v) => `${v}`);
-      applyTierIfChanged(runningScore);
-      await sleep(150);
     }
 
-    // Grand finale flash at the end
-    rating.classList.add("rating-flash");
-    setTimeout(() => rating.classList.remove("rating-flash"), 900);
+    keepInView(rating);
+    // The server's score and tier are the authoritative ones; the climb above is theatre.
+    setTier(rating, payload.tier);
+    setNeedle(rating, payload.score);
+    rating.querySelector(".rating-score").textContent = payload.score;
+    rating.classList.add("is-final");
+    window.Scene?.celebrate(payload.tier, gauge);
 
     // Streak flourish plays after the plate score is fully revealed.
-    await sleep(350);
+    await sleep(450);
     await renderStreak(payload, resultEl, true);
   }
 
   // Show a scored result immediately, with no animation.
   function showResultInstant(payload, { plateEl, resultEl, resultFields }) {
-    plateEl.textContent = payload.plate.display;
+    renderPlate(plateEl, payload.plate.display);
 
     resultFields.innerHTML = "";
-    for (const field of payload.fields) {
-      const dt = document.createElement("dt");
-      dt.textContent = field.label;
-      dt.classList.add("field-revealed");
-      const dd = document.createElement("dd");
-      dd.classList.add("field-revealed");
-      const valueSpan = document.createElement("span");
-      valueSpan.className = "field-value";
-      valueSpan.textContent = field.value;
-      const pointsSpan = document.createElement("span");
-      pointsSpan.className = "field-points";
-      pointsSpan.textContent = `+${field.points ?? 0}`;
-      dd.append(valueSpan, pointsSpan);
-      resultFields.append(dt, dd);
-    }
-
-    if (payload.platePerks?.length > 0) {
-      const dt = document.createElement("dt");
-      dt.textContent = "בונוס לוחית";
-      dt.classList.add("field-revealed");
-      const dd = document.createElement("dd");
-      dd.classList.add("field-revealed", "perk-dd");
-      const chipsWrap = document.createElement("span");
-      chipsWrap.className = "field-value perk-chips";
-      payload.platePerks.forEach((p) => {
-        chipsWrap.appendChild(Perks.createChip(p.name, p.pts, { pop: true }));
-      });
-      dd.append(chipsWrap);
-      resultFields.append(dt, dd);
-    }
+    for (const field of payload.fields) addFieldRow(resultFields, field, false);
+    if (payload.platePerks?.length) addPerkRow(resultFields, payload.platePerks, false);
 
     const rating = ensureRatingNode(resultEl);
-    const badge = rating.querySelector(".rating-badge");
-    badge.className = `rating-badge tier-${payload.tier.toLowerCase()}`;
-    badge.textContent = String(payload.score);
-    const tierPill = rating.querySelector(".rating-tier");
-    tierPill.className = `rating-tier tier-pill tier-${payload.tier.toLowerCase()}`;
-    tierPill.textContent = payload.tier;
+    setTier(rating, payload.tier);
+    setNeedle(rating, payload.score);
+    rating.querySelector(".rating-score").textContent = payload.score;
 
     renderStreak(payload, resultEl, false);
 
     resultEl.classList.remove("hidden");
   }
 
-  return { tierFor, pulseClassFor, pointEmoji, shareDetailLines, sharePerkLines, countUp, ensureRatingNode, revealScoring, showResultInstant, renderStreak, streakTier };
+  return { shareDetailLines, sharePerkLines, countUp, renderPlate, revealScoring, showResultInstant };
 })();

@@ -100,7 +100,7 @@
         head.className = "profile-roll-head";
         head.innerHTML = `
           <span class="tier-pill tier-${roll.tier.toLowerCase()}">${roll.tier}</span>
-          <span class="profile-roll-plate mono">${roll.plate}</span>
+          <span class="plate-tag">${roll.plate}</span>
           <span class="profile-roll-score mono">${roll.score}</span>`;
         card.appendChild(head);
         card.appendChild(Breakdown.buildBreakdownDl(roll.payload));

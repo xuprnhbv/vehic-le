@@ -8,6 +8,8 @@
   function renderLoggedIn(user) {
     if (historyLink) historyLink.classList.remove("hidden");
     if (adminLink)   adminLink.classList.toggle("hidden", !user.isAdmin);
+    // The links swipe on phones: bring the current page's one into view.
+    document.querySelector(".nav-active")?.scrollIntoView({ block: "nearest", inline: "nearest" });
     if (!authArea)   return;
     authArea.innerHTML = `
       <span class="user-name">שלום, <a class="username-link" href="/profile.html?user=${encodeURIComponent(user.username)}" title="הפרופיל שלי">${user.username}</a></span>
