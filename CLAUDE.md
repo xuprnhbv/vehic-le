@@ -33,6 +33,9 @@ public/          static client, served as-is
   index.html     roll page + login/register modal + announcement popup (Hebrew, RTL)
   styles.css     all styles: slot-reel/count-up animations + auth/table UI
   app.js         roll animation only — fetches /api/roll and plays it back
+  reveal.js      shared scoring reveal (roll + rate pages): plate digits, rev gauge, streak banner
+  scene.js       decorative only: night-road canvas, the car + its paint colours, particles
+  breakdown.js   shared score breakdown + expandable table rows (leaderboard, history, profile)
   perks.js       shared perk-chip factory + tap-to-show description popover (uses /api/perks)
   announce.js    site popup: fetches /api/announce, renders it, shows once per browser (by id)
   markdown.js    tiny safe markdown → HTML (bold/italic/{color|…}); shared by popup + admin preview
@@ -54,7 +57,9 @@ datastore is the source of plate records only. No automated test suite.
    to the client.
 3. [`buildRollPayload`](server/scoring.js) scores the record and returns
    `{ plate, fields, platePerks, score, tier }`.
-4. Client animates: `revealPlate` (slot reels) then `revealScoring` (count-up + tier badge).
+4. Client animates: `revealPlate` (slot reels; each digit lock brakes the car) then
+   `revealScoring` (rows pay into the rev gauge; the car takes its registry colour when the
+   `צבע` row lands). `Scene.*` is safe to call under `prefers-reduced-motion`.
 5. If a user is logged in, the **server** also persists the roll inside the `/api/roll`
    handler using its own authoritative payload — the client never submits a score. It also
    computes the **daily streak** here (see below) and attaches `streak`/`streakBonus` to the
@@ -222,7 +227,8 @@ announcement re-triggers, a dismissed one never does. See [`How announcements fl
   `COLOR_POINTS`, `FUEL_POINTS`, `PLATE_PERKS`, the `SCORERS` map) live in
   [server/scoring.js](server/scoring.js). Do **not** reintroduce them, the dataset URL, or
   the random roll into `public/`. The client keeps only a tiny duplicate `tierFor` used to
-  animate the badge mid-count-up; the server still sends the authoritative final `tier`.
+  animate the gauge mid-count-up (`TIERS` in [public/reveal.js](public/reveal.js), which also
+  sizes the dial's zones, so keep it in step with the server's `tierFor`); the server still sends the authoritative final `tier`.
 - **Lookup tables are order-sensitive.** `lookupPoints` returns the first substring match,
   so more specific keys must precede ones they contain (e.g. `"חשמל/בנזין"` before
   `"בנזין"`, `"כסף"` before `"אפור"`). Comments in the tables flag these — preserve order

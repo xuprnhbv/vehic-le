@@ -68,15 +68,28 @@ form.addEventListener("submit", async (e) => {
   resultEl.classList.add("hidden");
   shareBtn.classList.add("hidden");
   currentRoll = null;
+  plateInput.blur();
+  Scene.reset();
+  Scene.drive(36);
 
   try {
     const payload = await rate(digits);
     showMsg("");
-    await Reveal.revealScoring(payload, { resultEl, resultFields });
+    Scene.drive(Scene.IDLE);
+    Scene.brake(2, 800);
+    Scene.flash();
+    Scene.sparks(plateInput, { count: 30, power: 1.1 });
+    await Reveal.revealScoring(payload, {
+      resultEl,
+      resultFields,
+      // The car picks up its real registry colour when the colour row is revealed.
+      onField: (f) => { if (f.label === "צבע") Scene.paint(f.value); },
+    });
     currentRoll = payload;
     shareBtn.classList.remove("hidden");
   } catch (err) {
     console.error(err);
+    Scene.drive(Scene.IDLE);
     if (err.status === 404) {
       showMsg(err.userMessage || "הרכב לא נמצא במאגר", "#f87171");
     } else if (err.status === 429) {

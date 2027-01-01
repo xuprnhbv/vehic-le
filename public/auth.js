@@ -58,6 +58,7 @@
 
   function openModal() {
     modal.classList.remove("hidden");
+    modal.querySelector("form:not(.hidden) input").focus();
   }
   function closeModal() {
     modal.classList.add("hidden");
@@ -77,6 +78,9 @@
   modalClose.addEventListener("click", closeModal);
   modal.addEventListener("click", (e) => {
     if (e.target === modal) closeModal();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !modal.classList.contains("hidden")) closeModal();
   });
 
   loginForm.addEventListener("submit", async (e) => {
