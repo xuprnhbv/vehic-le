@@ -226,6 +226,19 @@ header h1 {
 
 .result.hidden { display: none; }
 
+/* Static explainer under the game; also gives search engines text to index. */
+.about {
+  margin-top: 2.5rem;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.about h2, .about h3 { color: var(--text); margin: 1.5rem 0 0.5rem; }
+.about h2 { font-size: 1.25rem; }
+.about h3 { font-size: 1.05rem; }
+.about p { margin: 0 0 0.75rem; }
+.about a { color: var(--accent); }
+
 .result-actions {
   display: flex;
   justify-content: center;
