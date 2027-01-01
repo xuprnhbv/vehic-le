@@ -25,7 +25,7 @@
     if (historyLink) historyLink.classList.add("hidden");
     if (adminLink)   adminLink.classList.add("hidden");
     if (authArea)    authArea.innerHTML =
-      `<button type="button" class="login-trigger" onclick="location.href='/'">התחבר / הרשם</button>`;
+      `<button type="button" class="login-trigger" onclick="location.href='/?login=1'">התחבר / הרשם</button>`;
     window.dispatchEvent(new CustomEvent("auth:loggedOut"));
   }
 

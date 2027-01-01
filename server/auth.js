@@ -9,7 +9,7 @@ const { Strategy: LocalStrategy } = require("passport-local");
 const { Strategy: GoogleStrategy } = require("passport-google-oauth20");
 
 const db = require("./db");
-const { sendVerificationEmail } = require("./mailer");
+const { sendVerificationEmail, sendPasswordResetEmail, verifyUrl } = require("./mailer");
 
 const APP_BASE_URL = (process.env.APP_BASE_URL || "http://localhost:3000").replace(/\/$/, "");
 
@@ -38,7 +38,8 @@ passport.use(
         return done(null, false, { message: "שם משתמש או סיסמה שגויים" });
       }
       if (!user.email_verified) {
-        return done(null, false, { message: "יש לאמת את כתובת המייל לפני ההתחברות" });
+        // Password was right, so it's safe for the login route to act on this account.
+        return done(null, false, { unverifiedUser: user });
       }
       return done(null, user);
     } catch (err) {
@@ -46,6 +47,18 @@ passport.use(
     }
   })
 );
+
+// Derive a free username from the Google profile. The display name is free text, so keep
+// only the characters registration allows (usernames are rendered into the page).
+function uniqueUsername(displayName, email) {
+  const clean = (s) => String(s || "").replace(/[^A-Za-z0-9_\u0590-\u05FF]/g, "").slice(0, 20);
+  const base = [clean(displayName), clean(email.split("@")[0])].find((s) => s.length >= 3) || "user";
+  let username = base;
+  for (let n = 1; db.findUserByUsername(username); n++) {
+    username = base.slice(0, 20 - String(n).length) + n;
+  }
+  return username;
+}
 
 // ── Google strategy (only registered if credentials are present) ──────────────
 
@@ -57,34 +70,36 @@ if (googleEnabled) {
         clientID: process.env.GOOGLE_CLIENT_ID,
         clientSecret: process.env.GOOGLE_CLIENT_SECRET,
         callbackURL: `${APP_BASE_URL}/api/auth/google/callback`,
+        state: true, // CSRF protection: the callback must match the session that started it
       },
       (accessToken, refreshToken, profile, done) => {
         try {
-          const email = profile.emails?.[0]?.value?.toLowerCase();
           let user = db.findUserByGoogleId(profile.id);
           if (user) return done(null, user);
 
-          // Link to an existing account with the same verified email, if any.
-          if (email) {
-            const existing = db.findUserByEmail(email);
-            if (existing) {
-              db.setGoogleId(existing.id, profile.id);
-              if (!existing.email_verified) db.verifyUserEmail(existing.id);
-              return done(null, db.findUserById(existing.id));
+          // Only an address Google itself verified may claim or create an account.
+          const { value, verified } = profile.emails?.[0] || {};
+          const email = verified ? value?.toLowerCase() : null;
+          if (!email) return done(null, false);
+
+          // Link to an existing account with the same email, if any.
+          const existing = db.findUserByEmail(email);
+          if (existing) {
+            if (!existing.email_verified) {
+              // Nobody proved they own this address, so the password may belong to
+              // someone who pre-registered it. Drop it before handing the account over.
+              db.setPassword(existing.id, null);
+              db.verifyUserEmail(existing.id);
             }
+            db.setGoogleId(existing.id, profile.id);
+            return done(null, db.findUserById(existing.id));
           }
 
-          // Fresh Google account — derive a unique username.
-          const base = (profile.displayName || email?.split("@")[0] || "user")
-            .replace(/\s+/g, "")
-            .slice(0, 20) || "user";
-          let username = base;
-          let n = 1;
-          while (db.findUserByUsername(username)) username = `${base}${n++}`;
-
+          // Fresh Google account.
+          const username = uniqueUsername(profile.displayName, email);
           user = db.createUser({
             username,
-            email: email || `${profile.id}@google.local`,
+            email,
             googleId: profile.id,
             emailVerified: true,
           });
@@ -117,10 +132,40 @@ function rateLimit({ windowMs, max }) {
   };
 }
 
+// ── Account emails ────────────────────────────────────────────────────────────
+
+// At most one email of each kind per account per minute, so nobody can flood an inbox.
+const EMAIL_COOLDOWN_MS = 60 * 1000;
+const lastEmailAt = new Map(); // "purpose:userId" → ms timestamp
+
+// Returns "sent", "cooldown" (one went out moments ago) or "failed". Never throws: a mail
+// outage must not break registration or login.
+async function sendAccountEmail(user, purpose) {
+  const key = `${purpose}:${user.id}`;
+  if (Date.now() - (lastEmailAt.get(key) || 0) < EMAIL_COOLDOWN_MS) return "cooldown";
+  lastEmailAt.set(key, Date.now());
+
+  let token;
+  try {
+    token = db.createEmailToken(user.id, purpose);
+    await (purpose === "reset" ? sendPasswordResetEmail : sendVerificationEmail)(user, token);
+    return "sent";
+  } catch (err) {
+    lastEmailAt.delete(key);
+    console.error(`[auth] ${purpose} email failed for ${user.email}: ${err.message}`);
+    // Lets an admin verify the account by hand. Reset links are never logged here.
+    if (token && purpose === "verify") console.error(`[auth] fallback verify link: ${verifyUrl(token)}`);
+    return "failed";
+  }
+}
+
 // ── Validation helpers ────────────────────────────────────────────────────────
 
 const USERNAME_RE = /^[A-Za-z0-9_֐-׿]{3,20}$/; // letters/digits/underscore/Hebrew
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const passwordError = (password) =>
+  password.length < 8 ? "הסיסמה חייבת להכיל לפחות 8 תווים" : null;
 
 function publicUser(user) {
   if (!user) return null;
@@ -137,6 +182,7 @@ function publicUser(user) {
 
 const router = express.Router();
 const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20 });
+const emailLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10 });
 
 router.post("/register", authLimiter, async (req, res, next) => {
   try {
@@ -145,37 +191,25 @@ router.post("/register", authLimiter, async (req, res, next) => {
     const password = String(req.body.password || "");
 
     if (!USERNAME_RE.test(username)) {
-      return res.status(400).json({ error: "שם משתמש לא תקין (3-20 תווים)" });
+      return res.status(400).json({ field: "username", error: "שם משתמש: 3-20 תווים, אותיות, ספרות וקו תחתון בלבד" });
     }
     if (!EMAIL_RE.test(email)) {
-      return res.status(400).json({ error: "כתובת מייל לא תקינה" });
+      return res.status(400).json({ field: "email", error: "כתובת מייל לא תקינה" });
     }
-    if (password.length < 8) {
-      return res.status(400).json({ error: "הסיסמה חייבת להכיל לפחות 8 תווים" });
+    if (passwordError(password)) {
+      return res.status(400).json({ field: "password", error: passwordError(password) });
     }
     if (db.findUserByUsername(username)) {
-      return res.status(409).json({ error: "שם המשתמש כבר תפוס" });
+      return res.status(409).json({ field: "username", error: "שם המשתמש כבר תפוס" });
     }
     if (db.findUserByEmail(email)) {
-      return res.status(409).json({ error: "כתובת המייל כבר רשומה" });
+      return res.status(409).json({ field: "email", error: "כתובת המייל כבר רשומה. אפשר להתחבר או לאפס סיסמה" });
     }
 
     const passwordHash = bcrypt.hashSync(password, 12);
     const user = db.createUser({ username, email, passwordHash, emailVerified: false });
-    const token = db.createVerifyToken(user.id);
-
-    // Sending must not orphan the account: if SMTP fails, the user already exists,
-    // so we log the error + a usable verify link instead of returning a 500.
-    try {
-      await sendVerificationEmail(user, token);
-    } catch (mailErr) {
-      console.error(`[register] verification email failed for ${user.email}: ${mailErr.message}`);
-      console.error(
-        `[register] fallback verify link: ${APP_BASE_URL}/api/auth/verify?token=${token}`
-      );
-    }
-
-    res.status(201).json({ message: "נרשמת בהצלחה! נשלח אליך מייל לאימות החשבון." });
+    const emailStatus = await sendAccountEmail(user, "verify");
+    res.status(201).json({ email: user.email, emailStatus });
   } catch (err) {
     next(err);
   }
@@ -183,7 +217,7 @@ router.post("/register", authLimiter, async (req, res, next) => {
 
 router.get("/verify", (req, res, next) => {
   try {
-    const userId = db.consumeVerifyToken(String(req.query.token || ""));
+    const userId = db.consumeEmailToken(String(req.query.token || ""), "verify");
     if (!userId) return res.redirect("/?verified=invalid");
     db.verifyUserEmail(userId);
     // Log the freshly verified user into this browser session so they don't
@@ -200,9 +234,73 @@ router.get("/verify", (req, res, next) => {
   }
 });
 
+// Re-send the verification email from the "check your inbox" screen. Answers the same
+// whether or not the address has an account.
+router.post("/resend-verification", emailLimiter, (req, res, next) => {
+  try {
+    const user = db.findUserByEmail(String(req.body.email || ""));
+    if (user && !user.email_verified) sendAccountEmail(user, "verify");
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Email a password-reset link. Same answer either way, and the send isn't awaited, so
+// neither the response nor its timing reveals which addresses are registered.
+router.post("/forgot-password", emailLimiter, (req, res, next) => {
+  try {
+    const email = String(req.body.email || "").trim().toLowerCase();
+    if (!EMAIL_RE.test(email)) {
+      return res.status(400).json({ field: "email", error: "כתובת מייל לא תקינה" });
+    }
+    const user = db.findUserByEmail(email);
+    if (user) sendAccountEmail(user, "reset");
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post("/reset-password", authLimiter, (req, res, next) => {
+  try {
+    // Check the password before consuming the token, so a typo doesn't burn the link.
+    const password = String(req.body.password || "");
+    if (passwordError(password)) {
+      return res.status(400).json({ field: "password", error: passwordError(password) });
+    }
+    const userId = db.consumeEmailToken(String(req.body.token || ""), "reset");
+    if (!userId) {
+      return res.status(400).json({ code: "invalid_token", error: "הקישור לא תקין או שפג תוקפו" });
+    }
+    db.setPassword(userId, bcrypt.hashSync(password, 12));
+    db.verifyUserEmail(userId); // the link reached their inbox, which proves ownership
+    const user = db.findUserById(userId);
+    req.login(user, (loginErr) => {
+      if (loginErr) return next(loginErr);
+      res.json({ user: publicUser(user) });
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.post("/login", authLimiter, (req, res, next) => {
-  passport.authenticate("local", (err, user, info) => {
+  passport.authenticate("local", async (err, user, info) => {
     if (err) return next(err);
+    if (info?.unverifiedUser) {
+      try {
+        const emailStatus = await sendAccountEmail(info.unverifiedUser, "verify");
+        return res.status(403).json({
+          code: "unverified",
+          error: "יש לאמת את כתובת המייל לפני ההתחברות",
+          email: info.unverifiedUser.email,
+          emailStatus,
+        });
+      } catch (sendErr) {
+        return next(sendErr);
+      }
+    }
     if (!user) return res.status(401).json({ error: info?.message || "ההתחברות נכשלה" });
     req.login(user, (loginErr) => {
       if (loginErr) return next(loginErr);
@@ -230,7 +328,12 @@ if (googleEnabled) {
   router.get(
     "/google/callback",
     passport.authenticate("google", { failureRedirect: "/?auth=google_failed" }),
-    (req, res) => res.redirect("/")
+    (req, res) => res.redirect("/"),
+    // Token-exchange errors land here; send the visitor back to the site, not to raw JSON.
+    (err, req, res, _next) => {
+      console.error(`[auth] Google sign-in failed: ${err.message}`);
+      res.redirect("/?auth=google_failed");
+    }
   );
 }
 
