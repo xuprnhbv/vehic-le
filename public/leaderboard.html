@@ -54,12 +54,16 @@
     </div>
 
     <div class="featured-roll hidden" id="featuredRoll">
-      <div class="featured-rank" id="featuredRank">🏆 #1</div>
-      <span class="tier-pill" id="featuredTier"></span>
-      <div class="featured-score" id="featuredScore"></div>
-      <div class="featured-plate" id="featuredPlate"></div>
-      <div class="featured-user" id="featuredUser"></div>
-      <dl class="featured-fields hidden" id="featuredFields"></dl>
+      <div class="featured-lead">
+        <div class="featured-rank" id="featuredRank">🏆 #1</div>
+        <div class="featured-plate plate-tag" id="featuredPlate"></div>
+        <div class="featured-result">
+          <div class="featured-score" id="featuredScore"></div>
+          <span class="tier-pill" id="featuredTier"></span>
+        </div>
+        <div class="featured-user" id="featuredUser"></div>
+      </div>
+      <dl class="roll-breakdown hidden" id="featuredFields"></dl>
       <div id="featuredReactions"></div>
     </div>
 
@@ -78,7 +82,7 @@
   <script src="breakdown.js"></script>
   <script src="reactions.js"></script>
   <script>
-    const buildBreakdownDl = Breakdown.buildBreakdownDl;
+    const { buildBreakdownDl, attachDetail, EXPAND_CELL } = Breakdown;
 
     // Username cell linking to the player's public profile. Usernames are validated to
     // letters/digits/underscore/Hebrew, so no HTML-escaping is needed here.
@@ -167,16 +171,17 @@
 
         for (const row of tableRows) {
           const tr = document.createElement("tr");
-          tr.className = "roll-row";
+          tr.className = "roll-row row-in";
+          tr.style.setProperty("--i", tbody.childElementCount);
 
           if (isRollScope) {
             tr.innerHTML = `
               <td>${row.rank}</td>
               ${userCell(row.username)}
-              <td class="mono">${row.plate}</td>
+              <td><span class="plate-tag">${row.plate}</span></td>
               <td><span class="tier-pill tier-${row.tier.toLowerCase()}">${row.tier}</span></td>
               <td class="mono">${row.score}</td>
-              <td class="expand-toggle">▾</td>`;
+              ${row.payload ? EXPAND_CELL : "<td></td>"}`;
           } else if (period === "streaks") {
             tr.innerHTML = `
               <td>${row.rank}</td>
@@ -191,23 +196,10 @@
 
           tbody.appendChild(tr);
 
-          const detailContent = isRollScope && row.payload ? buildBreakdownDl(row.payload) : null;
-
-          if (detailContent) {
-            const detailTr = document.createElement("tr");
-            detailTr.className = "roll-detail hidden";
-            const td = document.createElement("td");
-            td.colSpan = 6;
-            td.appendChild(detailContent);
-            if (row.id != null) td.appendChild(Reactions.renderBar(row.id, row.reactions));
-            detailTr.appendChild(td);
-            tbody.appendChild(detailTr);
-            tr.addEventListener("click", (e) => {
-              if (e.target.closest(".username-link")) return; // let the link navigate
-              const open = !detailTr.classList.contains("hidden");
-              detailTr.classList.toggle("hidden", open);
-              tr.querySelector(".expand-toggle").textContent = open ? "▾" : "▴";
-            });
+          if (isRollScope && row.payload) {
+            const detail = [buildBreakdownDl(row.payload)];
+            if (row.id != null) detail.push(Reactions.renderBar(row.id, row.reactions));
+            attachDetail(tr, ...detail);
           }
         }
       } catch {
@@ -223,6 +215,7 @@
       if (!btn) return;
       document.querySelectorAll("#periodTabs .tab").forEach((t) => t.classList.remove("active"));
       btn.classList.add("active");
+      btn.scrollIntoView({ block: "nearest", inline: "center" }); // the tabs swipe on phones
       const period = btn.dataset.period;
       perkToggle.classList.toggle("hidden", !ROLL_SCOPES.has(period));
       loadLeaderboard(period);

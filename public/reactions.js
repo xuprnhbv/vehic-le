@@ -49,6 +49,7 @@ window.Reactions = (function () {
       if (!res.ok) return;
       const { reactions } = await res.json();
       draw(bar, rollId, reactions);
+      bar.querySelector(`[data-emoji="${emoji}"]`)?.classList.add("just-tapped");
     } catch {
       /* network hiccup — leave the bar as-is */
     }

@@ -19,7 +19,7 @@
   <meta name="theme-color" content="#0f172a" />
   <link rel="apple-touch-icon" href="/icons/icon-192.png" />
 </head>
-<body>
+<body class="scene-page">
   <main class="app">
     <nav class="topbar">
       <div class="topbar-start">
@@ -41,19 +41,28 @@
     </header>
 
     <section class="stage">
-      <form id="rateForm" class="auth-form rate-form">
-        <label>מספר רכב
-          <input type="text" id="plateInput" name="plate" inputmode="numeric"
-                 autocomplete="off" placeholder="לדוגמה: 12345678" maxlength="8" required />
-        </label>
+      <form id="rateForm" class="rate-form">
+        <div class="rig">
+          <div class="rig-body">
+            <div class="rig-car" aria-hidden="true"></div>
+            <div class="plate-frame" dir="ltr">
+              <span class="plate-il" aria-hidden="true">IL</span>
+              <label class="sr-only" for="plateInput">מספר רכב</label>
+              <input type="text" id="plateInput" class="plate plate-input" name="plate" inputmode="numeric"
+                     autocomplete="off" placeholder="לדוגמה: 12345678" maxlength="8" required />
+            </div>
+          </div>
+        </div>
         <button id="rateBtn" type="submit" class="roll-btn">דרג!</button>
-        <div class="form-msg" id="rateMsg"></div>
+        <div class="status" id="rateMsg" role="status"></div>
       </form>
     </section>
 
     <section id="result" class="result hidden">
-      <h2>פרטי הרכב</h2>
-      <dl id="resultFields"></dl>
+      <div class="result-details">
+        <h2>פרטי הרכב</h2>
+        <dl id="resultFields"></dl>
+      </div>
       <div class="result-actions">
         <button id="shareBtn" class="share-btn hidden" type="button">שתף תוצאה</button>
       </div>
@@ -70,6 +79,7 @@
   <script src="nav.js"></script>
   <script src="push.js"></script>
   <script src="perks.js"></script>
+  <script src="scene.js"></script>
   <script src="reveal.js"></script>
   <script src="rate.js"></script>
 </body>
