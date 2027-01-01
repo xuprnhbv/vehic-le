@@ -225,23 +225,33 @@ function verifyUserEmail(userId) {
   db.prepare(`UPDATE users SET email_verified = 1 WHERE id = ?`).run(userId);
 }
 
-// ── Email verification tokens ───────────────────────────────────────────────
+// Also signs the user out everywhere: whoever knew the old password loses access.
+// Outstanding emailed links die with it.
+function setPassword(userId, passwordHash) {
+  db.prepare(`UPDATE users SET password_hash = ? WHERE id = ?`).run(passwordHash, userId);
+  db.prepare(`DELETE FROM email_tokens WHERE user_id = ?`).run(userId);
+  db.prepare(`DELETE FROM sessions WHERE json_extract(data, '$.passport.user') = ?`).run(userId);
+}
 
-function createVerifyToken(userId, ttlMs = 24 * 60 * 60 * 1000) {
+// ── Emailed tokens (purpose: 'verify' | 'reset') ─────────────────────────────
+
+const TOKEN_TTL_MS = { verify: 24 * 60 * 60 * 1000, reset: 60 * 60 * 1000 };
+
+function createEmailToken(userId, purpose) {
   const token = crypto.randomBytes(32).toString("hex");
-  const expiresAt = new Date(Date.now() + ttlMs).toISOString();
+  const expiresAt = new Date(Date.now() + TOKEN_TTL_MS[purpose]).toISOString();
   db.prepare(
-    `INSERT INTO email_tokens (token, user_id, purpose, expires_at) VALUES (?, ?, 'verify', ?)`
-  ).run(token, userId, expiresAt);
+    `INSERT INTO email_tokens (token, user_id, purpose, expires_at) VALUES (?, ?, ?, ?)`
+  ).run(token, userId, purpose, expiresAt);
   return token;
 }
 
 // Returns the user_id if the token is valid & unexpired, else null. Single-use:
 // a valid token is consumed (deleted) here.
-function consumeVerifyToken(token) {
+function consumeEmailToken(token, purpose) {
   const row = db
-    .prepare(`SELECT user_id, expires_at FROM email_tokens WHERE token = ? AND purpose = 'verify'`)
-    .get(token);
+    .prepare(`SELECT user_id, expires_at FROM email_tokens WHERE token = ? AND purpose = ?`)
+    .get(token, purpose);
   if (!row) return null;
   db.prepare(`DELETE FROM email_tokens WHERE token = ?`).run(token);
   if (new Date(row.expires_at).getTime() < Date.now()) return null;
@@ -994,8 +1004,9 @@ module.exports = {
   findUserByGoogleId,
   setGoogleId,
   verifyUserEmail,
-  createVerifyToken,
-  consumeVerifyToken,
+  setPassword,
+  createEmailToken,
+  consumeEmailToken,
   hasRolledToday,
   getTodayRoll,
   getTodayRank,

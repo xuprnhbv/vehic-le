@@ -94,7 +94,7 @@ start empty and password login requires a verified account.
   it bypasses that — intentional, for a memorable test login. Don't expect to *register*
   these through the UI.
 - **Seed sets `email_verified = 1` directly.** Password login is otherwise blocked until
-  email verification (and there's no SMTP in dev — the link only logs to console). The
+  email verification (and there's no email provider in dev — the link only logs to console). The
   seed skips that so you can log in instantly.
 - **Re-running the seed deletes & recreates `admin` and `user`** (their rolls cascade).
   Their numeric `id`s change each run, which invalidates any open browser session for

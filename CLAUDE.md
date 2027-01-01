@@ -27,16 +27,16 @@ server/
   db.js          node:sqlite store — schema bootstrap + all query helpers
   session-store.js  custom express-session store backed by the same node:sqlite db
   auth.js        passport (local + Google) strategies and /api/auth/* routes
-  mailer.js      nodemailer SMTP verification email; falls back to console log in dev
+  mailer.js      verification + password-reset emails via Brevo's HTTPS API; console log in dev
   rolls.js       GET /api/me/history, /api/leaderboard, /api/perks, /api/announce (read-only)
 public/          static client, served as-is
-  index.html     roll page + login/register modal + announcement popup (Hebrew, RTL)
+  index.html     roll page + account dialog + announcement popup (Hebrew, RTL)
   styles.css     all styles: slot-reel/count-up animations + auth/table UI
   app.js         roll animation only — fetches /api/roll and plays it back
   perks.js       shared perk-chip factory + tap-to-show description popover (uses /api/perks)
   announce.js    site popup: fetches /api/announce, renders it, shows once per browser (by id)
   markdown.js    tiny safe markdown → HTML (bold/italic/{color|…}); shared by popup + admin preview
-  auth.js        auth header, modal tabs, verification/OAuth redirect notices
+  auth.js        auth header, account dialog views (login/register/forgot/reset/sent), notices
   history.html   logged-in user's saved rolls, newest first
   leaderboard.html  global leaderboard: today/30d/all-time best rolls, overall score, streaks
 data/app.db      SQLite file, auto-created on first boot (directory + file are gitignored)
@@ -119,16 +119,28 @@ bridges that **don't add** to the count (10 days → saver → roll = 11).
 
 - **Register:** `POST /api/auth/register` validates input, hashes the password with bcryptjs,
   creates the user with `email_verified = 0`, generates a single-use token in `email_tokens`,
-  and calls `sendVerificationEmail`. The account exists immediately; login is blocked until
-  verification. If SMTP send fails, the account is still created and the verify link is logged
-  to the console so you can verify manually.
+  and emails the link. The account exists immediately; login is blocked until
+  verification. If the send fails, the account is still created, the response says
+  `emailStatus: "failed"`, and the verify link is logged so you can verify manually.
 - **Verify:** `GET /api/auth/verify?token=...` consumes the token (deletes it), sets
   `email_verified = 1`, then redirects to `/?verified=1`. Tokens expire after 24h.
 - **Login:** `POST /api/auth/login` (Passport LocalStrategy) accepts username or email,
-  checks the bcrypt hash, and rejects unverified accounts with a clear message.
+  and checks the bcrypt hash. Correct password on an unverified account → `403
+  {code: "unverified"}` and a fresh verification email. The "check your inbox" screen can
+  also re-send via `POST /api/auth/resend-verification`.
+- **Forgot password:** `POST /api/auth/forgot-password` always answers `{ok: true}` and
+  doesn't await the send, so it never reveals whether an address is registered. The emailed
+  `/?reset=TOKEN` link (1h, single-use) opens the dialog's reset view, which calls `POST
+  /api/auth/reset-password`. That sets the password, verifies the email, kills the user's
+  other sessions and outstanding tokens (`setPassword`), and logs them in. Google-only
+  accounts can use it to add a password.
+- **Email cooldown:** all sends go through `sendAccountEmail` in `server/auth.js`: at most
+  one email per account and purpose per minute (in memory).
 - **Google OAuth:** `GET /api/auth/google` → Google consent → `GET /api/auth/google/callback`.
   On callback, if a `users` row with the same Google ID exists, it's used. If an existing
-  account shares the same email, the Google ID is linked to it. Otherwise a new account is
+  account shares the same email, the Google ID is linked to it; if that account was never
+  verified its password is dropped first (someone else may have pre-registered the address).
+  Google addresses without `email_verified` are refused. Otherwise a new account is
   created with a derived username and `email_verified = 1` (Google is trusted).
 - **Session:** cookie-based via `express-session`. The store is a tiny custom class in
   `session-store.js` backed by the `sessions` table in `data/app.db`. Sessions expire after
@@ -154,10 +166,10 @@ All tables are created idempotently on boot in [`server/db.js`](server/db.js).
 |---|---|---|
 | `token` | TEXT PK | 32-byte random hex, single-use |
 | `user_id` | INTEGER | FK → `users.id` (CASCADE DELETE) |
-| `purpose` | TEXT | currently always `'verify'` |
+| `purpose` | TEXT | `'verify'` (24h) or `'reset'` (1h) |
 | `expires_at` | TEXT | ISO datetime; token is invalid after this |
 
-Tokens are deleted on consumption (`consumeVerifyToken`) regardless of expiry, so they are
+Tokens are deleted on consumption (`consumeEmailToken`) regardless of expiry, so they are
 always single-use. Expired-but-unconsumed tokens are harmless (rejected on lookup).
 
 ### `rolls`
@@ -245,14 +257,14 @@ announcement re-triggers, a dismissed one never does. See [`How announcements fl
   from the server's own payload. `rolls.js` is read-only — never add a client-driven
   "save my score" endpoint.
 - **Email verification is required for password login.** Google accounts skip this (trusted
-  as verified). If SMTP is not configured, `mailer.js` logs the verify link to the console
-  instead — that's the intended dev workflow. If SMTP *is* configured but fails, the account
-  is still created and the link is logged as a fallback (registration never 500s).
-- **SMTP config:** `SMTP_HOST` must be the mail server hostname (e.g. `smtp.gmail.com`), not
-  the email address. For Gmail App Passwords, remove all spaces from the 16-char password.
+  as verified). Without `BREVO_API_KEY`, `mailer.js` logs the whole email to the console
+  in dev; with `NODE_ENV=production` it fails instead. Failed verification sends log the
+  link as a fallback (registration never 500s); reset links are never logged on failure.
+- **Brevo config:** `MAIL_FROM` must be a sender verified in Brevo. Without an authenticated
+  domain Brevo rewrites the visible From address to one of its own. Keep Brevo's "block
+  unknown IPs" off for the API key: Fly's outgoing IP can change.
 - **Config via `.env`** (loaded by `dotenv` at the top of `index.js`): `SESSION_SECRET`,
-  `APP_BASE_URL`, `GOOGLE_CLIENT_ID/SECRET`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`,
-  `SMTP_PASS`, `MAIL_FROM`. See `.env.example`. `PORT` overrides default `3000`. Google
+  `APP_BASE_URL`, `GOOGLE_CLIENT_ID/SECRET`, `BREVO_API_KEY`, `MAIL_FROM`. See `.env.example`. `PORT` overrides default `3000`. Google
   sign-in is silently disabled when `GOOGLE_CLIENT_ID/SECRET` are absent.
 
 ## Resetting the database (dev)
@@ -276,7 +288,7 @@ console.log('DB reset');
 
 ```bash
 npm install
-cp .env.example .env   # then fill in SESSION_SECRET and SMTP_* values
+cp .env.example .env   # then fill in SESSION_SECRET and BREVO_API_KEY
 npm start              # http://localhost:3000
 ```
 
