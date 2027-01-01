@@ -560,6 +560,19 @@ header h1 {
 .share-btn:hover { background: var(--accent); color: #111; }
 .share-btn:active { scale: 0.96; }
 
+/* Static explainer under the game; also gives search engines text to index. */
+.about {
+  margin-top: 2.5rem;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.about h2, .about h3 { color: var(--text); margin: 1.5rem 0 0.5rem; }
+.about h2 { font-size: 1.25rem; }
+.about h3 { font-size: 1.05rem; }
+.about p { margin: 0 0 0.75rem; }
+.about a { color: var(--accent); }
+
 /* ── Rev gauge ────────────────────────────────────────────────────────────── */
 
 /* .tier-x sets --tier; everything inside inherits the colour from it. */
