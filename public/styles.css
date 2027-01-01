@@ -1866,6 +1866,17 @@ dd {
 
 .footer-link:hover { color: var(--accent); }
 
+/* ── Privacy policy ── */
+
+.legal { line-height: 1.7; }
+.legal h2 { margin: 1.75rem 0 0.4rem; font-size: 1.15rem; color: var(--accent); }
+.legal p { margin: 0 0 0.75rem; }
+.legal ul { margin: 0 0 0.75rem; padding-inline-start: 1.25rem; }
+.legal li { margin-bottom: 0.4rem; }
+.legal a { color: var(--accent); }
+.auth-legal { font-size: 0.8rem; }
+.auth-legal a { color: inherit; }
+
 /* ── Contact form ─────────────────────────────────────────────────────────── */
 
 .contact-form textarea {
