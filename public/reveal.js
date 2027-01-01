@@ -284,6 +284,14 @@ window.Reveal = (function () {
     const perks = payload.platePerks ?? [];
     const perkRow = perks.length ? addPerkRow(resultFields, perks, true) : null;
 
+    // A phone can't fit the car and the colour row at once, so paint the car first, while
+    // it's still on screen.
+    const colour = payload.fields.find((f) => f.label === "צבע");
+    if (colour && matchMedia("(max-width: 760px), (max-height: 600px)").matches) {
+      onField?.(colour);
+      if (document.querySelector(".is-painted")) await sleep(1000);
+    }
+
     const rating = ensureRatingNode(resultEl);
     const gauge = rating.querySelector(".gauge-wrap");
     setTier(rating, "F");

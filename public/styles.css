@@ -944,8 +944,127 @@ header h1 {
 .divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 .divider span { padding: 0 0.75rem; }
 
-.google-btn { display: block; text-align: center; text-decoration: none; background: #fff; color: #1f1f1f; font-weight: 700; padding: 0.65rem; border-radius: 8px; transition: background 0.15s ease; }
+.google-btn { display: flex; align-items: center; justify-content: center; gap: 0.6rem; text-decoration: none; background: #fff; color: #1f1f1f; font-weight: 700; padding: 0.65rem; border-radius: 8px; transition: background 0.15s ease; }
 .google-btn:hover { background: #e2e8f0; }
+
+/* ── Account dialog (see showView in auth.js) ─────────────────────────────── */
+.auth-modal {
+  width: calc(100% - 2rem);
+  max-width: 400px;
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 0;
+  overflow-y: auto;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5);
+}
+
+.auth-modal::backdrop { background: rgba(0, 0, 0, 0.65); }
+.auth-modal[open] { animation: auth-in 0.2s ease-out; }
+
+@keyframes auth-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+.auth-card {
+  position: relative;
+  padding: 1.75rem;
+  text-align: center;
+}
+
+.auth-plate {
+  display: inline-flex;
+  direction: ltr;
+  align-items: center;
+  gap: 0.6rem;
+  padding-right: 0.7rem;
+  overflow: hidden;
+  background: var(--plate-bg);
+  color: var(--plate-text);
+  border: 2px solid #111;
+  border-radius: 6px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+.auth-plate span {
+  padding: 0.3rem 0.4rem;
+  background: #1d4ed8;
+  color: #fff;
+  font-size: 0.7rem;
+}
+
+.auth-card h2 { margin: 1rem 0 0.25rem; font-size: 1.45rem; }
+.auth-card h2:focus { outline: none; }
+.auth-subtitle { margin: 0 0 1.25rem; color: var(--muted); font-size: 0.95rem; }
+
+.auth-modal .google-wrap .divider { margin: 1rem 0; }
+.auth-modal .auth-form { text-align: start; }
+
+.auth-modal .auth-form input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.7rem 0.8rem;
+  font-family: inherit;
+}
+
+.auth-modal .auth-form input:focus { box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.2); }
+.auth-modal .auth-form input[aria-invalid="true"] { border-color: #f87171; }
+
+.password-wrap { position: relative; display: block; }
+.auth-modal .auth-form .password-wrap input { padding-right: 3.8rem; }
+
+.password-toggle {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 3.6rem;
+  background: none;
+  border: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.password-toggle:hover { color: var(--text); }
+
+.link-btn {
+  background: none;
+  border: none;
+  padding: 0.25rem 0;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+.link-btn:hover { text-decoration: underline; }
+.forgot-link { align-self: flex-start; margin-top: -0.4rem; font-size: 0.85rem; }
+
+.auth-modal :is(button, a):focus-visible { outline: 2px solid #fde047; outline-offset: 2px; }
+
+.auth-modal .form-msg:empty { display: none; }
+.auth-modal .auth-submit { width: 100%; margin-top: 0; font-family: inherit; }
+.auth-modal .auth-submit:disabled { opacity: 0.55; cursor: default; }
+
+.auth-switch { margin: 0; text-align: center; color: var(--muted); font-size: 0.9rem; }
+
+.auth-sent { display: flex; flex-direction: column; gap: 0.85rem; }
+.auth-sent p { margin: 0; }
+.auth-sent-email { font-weight: 700; overflow-wrap: anywhere; }
+.auth-sent-hint { color: var(--muted); font-size: 0.9rem; }
+
+/* ── Privacy policy ── */
+
+.legal { line-height: 1.7; }
+.legal h2 { margin: 1.75rem 0 0.4rem; font-size: 1.15rem; color: var(--accent); }
+.legal p { margin: 0 0 0.75rem; }
+.legal ul { margin: 0 0 0.75rem; padding-inline-start: 1.25rem; }
+.legal li { margin-bottom: 0.4rem; }
+.legal a { color: var(--accent); }
+.auth-legal { font-size: 0.8rem; }
+.auth-legal a { color: inherit; }
 
 /* ── Lists: history, leaderboard, profile ─────────────────────────────────── */
 
@@ -1361,9 +1480,9 @@ tr.msg-read { opacity: 0.55; }
 
 /* ── Footer ───────────────────────────────────────────────────────────────── */
 
-.site-footer { margin-top: auto; border-top: 1px solid var(--border); padding: 1.25rem; text-align: center; font-size: 0.9rem; }
+.site-footer { margin-top: auto; border-top: 1px solid var(--border); padding: 0.65rem 1.25rem; text-align: center; font-size: 0.9rem; }
 .footer-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.25rem; }
-.footer-link { color: var(--muted); text-decoration: none; transition: color 0.15s; }
+.footer-link { padding-block: 0.6rem; color: var(--muted); text-decoration: none; transition: color 0.15s; }
 .footer-link:hover { color: var(--accent); }
 
 /* ── Moving between pages ─────────────────────────────────────────────────── */
@@ -1418,7 +1537,7 @@ tr.msg-read { opacity: 0.55; }
   .featured-roll { grid-template-columns: minmax(0, 1fr); padding: 1.25rem; }
 
   #periodTabs { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
-  #periodTabs .tab { padding-inline: 0.7rem; }
+  #periodTabs .tab { padding-inline: 0.5rem; }
   #periodTabs .tab::after { bottom: 0; }
 
   .section-header { flex-direction: column; align-items: stretch; }
@@ -1427,6 +1546,32 @@ tr.msg-read { opacity: 0.55; }
   .announce-admin { grid-template-columns: 1fr; }
 
   .modal { padding: 2.25rem 1.25rem 1.25rem; }
+}
+
+/* The smallest phones: everything up to the roll button fits the first screen, and
+   values get enough width not to break mid-word. */
+@media (max-width: 360px) {
+  .scene-page .topbar { margin-bottom: 0.5rem; }
+  .scene-page header { margin-bottom: 0; }
+  .scene-page .tagline { font-size: 0.85rem; }
+  .roll-btn { margin-top: 0.5rem; }
+  .result { padding: 1rem 0.8rem; }
+  .result dt { padding-inline-end: 0.6rem; }
+  .result dt,
+  .result dd { font-size: 0.9rem; }
+  .auth-card { padding: 1.25rem; }
+}
+
+/* A phone on its side. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .rig { --rig: 24rem; }
+  .scene-page .topbar { flex-wrap: nowrap; margin-bottom: 0; }
+  .scene-page .topbar-start { display: flex; }
+  .scene-page .nav-links { order: 0; flex: 0 1 auto; width: auto; margin: 0; }
+  .scene-page header { margin: 0; }
+  .scene-page header h1 { font-size: 1.4rem; }
+  .scene-page .tagline { display: none; }
+  .roll-btn { margin-top: 0.25rem; padding-block: 0.7rem; font-size: 1.25rem; }
 }
 
 /* ── Reduced motion ───────────────────────────────────────────────────────── */

@@ -449,11 +449,13 @@ window.Scene = (function () {
   function celebrate(tier, el) {
     if (reduced.matches) return;
     const color = TIER_COLORS[tier];
-    const amount = { C: 24, B: 44, A: 80, S: 120 }[tier];
+    // Fewer pieces on a narrow screen, where the same number would bury the text.
+    const room = Math.min(1, Math.max(0.35, innerWidth / 1000));
+    const amount = Math.round({ C: 24, B: 44, A: 80, S: 120 }[tier] * room);
     if (!amount) return;
     sparks(el, { color, count: amount, power: tier === "S" ? 1.9 : 1.35 });
     if (tier !== "A" && tier !== "S") return;
-    const count = tier === "S" ? 110 : 40;
+    const count = Math.round((tier === "S" ? 110 : 40) * room);
     emit(Array.from({ length: count }, (_, i) => {
       const left = i % 2 === 0;
       return {

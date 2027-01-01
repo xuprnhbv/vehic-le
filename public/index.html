@@ -77,46 +77,87 @@
     </section>
   </main>
 
-    <!-- Login / register modal -->
-    <div id="authModal" class="modal-overlay hidden">
-      <div class="modal" role="dialog" aria-modal="true" aria-label="התחברות והרשמה">
+    <!-- Account dialog: one .auth-view is visible at a time (see showView in auth.js) -->
+    <dialog id="authModal" class="auth-modal" aria-labelledby="authTitle">
+      <div class="auth-card">
         <button type="button" class="modal-close" id="modalClose" aria-label="סגור">×</button>
-        <div class="tabs">
-          <button type="button" class="tab active" data-tab="login">התחברות</button>
-          <button type="button" class="tab" data-tab="register">הרשמה</button>
-        </div>
-
-        <form id="loginForm" class="auth-form">
-          <label>שם משתמש או מייל
-            <input type="text" name="identifier" autocomplete="username" required />
-          </label>
-          <label>סיסמה
-            <input type="password" name="password" autocomplete="current-password" required />
-          </label>
-          <button type="submit" class="auth-submit">התחבר</button>
-          <div class="form-msg" id="loginMsg"></div>
-        </form>
-
-        <form id="registerForm" class="auth-form hidden">
-          <label>שם משתמש
-            <input type="text" name="username" autocomplete="username" required />
-          </label>
-          <label>מייל
-            <input type="email" name="email" autocomplete="email" required />
-          </label>
-          <label>סיסמה (8 תווים לפחות)
-            <input type="password" name="password" autocomplete="new-password" required minlength="8" />
-          </label>
-          <button type="submit" class="auth-submit">הרשם</button>
-          <div class="form-msg" id="registerMsg"></div>
-        </form>
+        <div class="auth-plate" aria-hidden="true"><span>IL</span>Vehic-le</div>
+        <h2 id="authTitle" tabindex="-1"></h2>
+        <p id="authSubtitle" class="auth-subtitle"></p>
 
         <div id="googleWrap" class="google-wrap hidden">
+          <a href="/api/auth/google" class="google-btn">
+            <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+            המשך עם Google
+          </a>
           <div class="divider"><span>או</span></div>
-          <a href="/api/auth/google" class="google-btn">המשך עם Google</a>
+        </div>
+
+        <form id="loginForm" class="auth-form auth-view" data-view="login">
+          <label>שם משתמש או מייל
+            <input type="text" name="identifier" dir="auto" autocomplete="username" autocapitalize="none" required />
+          </label>
+          <label>סיסמה
+            <span class="password-wrap">
+              <input type="password" name="password" dir="ltr" autocomplete="current-password" required />
+              <button type="button" class="password-toggle" aria-label="הצגת סיסמה" aria-pressed="false">הצג</button>
+            </span>
+          </label>
+          <button type="button" class="link-btn forgot-link" data-goto="forgot">שכחתי סיסמה</button>
+          <div class="form-msg" role="alert"></div>
+          <button type="submit" class="auth-submit">התחברות</button>
+          <p class="auth-switch">עוד אין לך חשבון? <button type="button" class="link-btn" data-goto="register">הרשמה</button></p>
+        </form>
+
+        <form id="registerForm" class="auth-form auth-view" data-view="register">
+          <label>שם משתמש
+            <input type="text" name="username" dir="auto" autocomplete="username" autocapitalize="none" required minlength="3" maxlength="20" />
+          </label>
+          <label>מייל
+            <input type="email" name="email" dir="ltr" autocomplete="email" required />
+          </label>
+          <label>סיסמה (8 תווים לפחות)
+            <span class="password-wrap">
+              <input type="password" name="password" dir="ltr" autocomplete="new-password" required minlength="8" />
+              <button type="button" class="password-toggle" aria-label="הצגת סיסמה" aria-pressed="false">הצג</button>
+            </span>
+          </label>
+          <div class="form-msg" role="alert"></div>
+          <button type="submit" class="auth-submit">יצירת חשבון</button>
+          <p class="auth-switch">כבר יש לך חשבון? <button type="button" class="link-btn" data-goto="login">התחברות</button></p>
+          <p class="auth-switch auth-legal"><a href="/privacy.html" target="_blank" rel="noopener">מדיניות הפרטיות</a></p>
+        </form>
+
+        <form id="forgotForm" class="auth-form auth-view" data-view="forgot">
+          <label>מייל
+            <input type="email" name="email" dir="ltr" autocomplete="email" required />
+          </label>
+          <div class="form-msg" role="alert"></div>
+          <button type="submit" class="auth-submit">שליחת קישור לאיפוס</button>
+          <p class="auth-switch"><button type="button" class="link-btn" data-goto="login">חזרה להתחברות</button></p>
+        </form>
+
+        <form id="resetForm" class="auth-form auth-view" data-view="reset">
+          <label>סיסמה חדשה (8 תווים לפחות)
+            <span class="password-wrap">
+              <input type="password" name="password" dir="ltr" autocomplete="new-password" required minlength="8" />
+              <button type="button" class="password-toggle" aria-label="הצגת סיסמה" aria-pressed="false">הצג</button>
+            </span>
+          </label>
+          <div class="form-msg" role="alert"></div>
+          <button type="submit" class="auth-submit">שמירה והתחברות</button>
+          <p class="auth-switch"><button type="button" class="link-btn" data-goto="forgot">בקשת קישור חדש</button></p>
+        </form>
+
+        <div id="sentView" class="auth-view auth-sent" data-view="sent">
+          <p class="auth-sent-email" id="sentEmail" dir="ltr"></p>
+          <p class="auth-sent-hint">לא הגיע? כדאי לבדוק גם בתיקיית הספאם.</p>
+          <div class="form-msg" role="status"></div>
+          <button type="button" class="auth-submit" id="resendBtn">שליחה חוזרת</button>
+          <p class="auth-switch"><button type="button" class="link-btn" data-goto="login">חזרה להתחברות</button></p>
         </div>
       </div>
-    </div>
+    </dialog>
 
     <!-- Site announcement popup. Body is filled at runtime from /api/announce
          (admin-managed); shown at most once per browser, keyed by announcement id. -->
@@ -131,6 +172,7 @@
   <footer class="site-footer">
     <nav class="footer-links">
       <a href="/contact.html" class="footer-link">צרו איתי קשר</a>
+      <a href="/privacy.html" class="footer-link">מדיניות פרטיות</a>
     </nav>
   </footer>
 

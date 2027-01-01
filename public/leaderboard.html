@@ -215,6 +215,7 @@
       if (!btn) return;
       document.querySelectorAll("#periodTabs .tab").forEach((t) => t.classList.remove("active"));
       btn.classList.add("active");
+      btn.scrollIntoView({ block: "nearest", inline: "center" }); // the tabs swipe on phones
       const period = btn.dataset.period;
       perkToggle.classList.toggle("hidden", !ROLL_SCOPES.has(period));
       loadLeaderboard(period);
@@ -236,6 +237,7 @@
   <footer class="site-footer">
     <nav class="footer-links">
       <a href="/contact.html" class="footer-link">צרו איתי קשר</a>
+      <a href="/privacy.html" class="footer-link">מדיניות פרטיות</a>
     </nav>
   </footer>
   <script src="nav.js"></script>

@@ -8,6 +8,8 @@
   function renderLoggedIn(user) {
     if (historyLink) historyLink.classList.remove("hidden");
     if (adminLink)   adminLink.classList.toggle("hidden", !user.isAdmin);
+    // The links swipe on phones: bring the current page's one into view.
+    document.querySelector(".nav-active")?.scrollIntoView({ block: "nearest", inline: "nearest" });
     if (!authArea)   return;
     authArea.innerHTML = `
       <span class="user-name">שלום, <a class="username-link" href="/profile.html?user=${encodeURIComponent(user.username)}" title="הפרופיל שלי">${user.username}</a></span>
@@ -25,7 +27,7 @@
     if (historyLink) historyLink.classList.add("hidden");
     if (adminLink)   adminLink.classList.add("hidden");
     if (authArea)    authArea.innerHTML =
-      `<button type="button" class="login-trigger" onclick="location.href='/'">התחבר / הרשם</button>`;
+      `<button type="button" class="login-trigger" onclick="location.href='/?login=1'">התחבר / הרשם</button>`;
     window.dispatchEvent(new CustomEvent("auth:loggedOut"));
   }
 
