@@ -32,17 +32,21 @@ window.Reveal = (function () {
   const streakFlames = (tier) => FLAME.repeat(tier);
 
   // Streak-saver lines for the banner: savers spent on missed days since the last
-  // roll, and one earned by this roll (every 10 days). Empty when neither happened.
+  // roll, and one earned by this roll (every 10 days) or missed because the stock is full.
+  // Empty when none of these happened.
   function saverNotes(payload) {
     const lines = [];
     const used = payload.saversUsed ?? 0;
     if (used === 1) lines.push("🛡️ מגן רצף הציל את הרצף שלך!");
     else if (used > 1) lines.push(`🛡️ ${used} מגיני רצף הצילו את הרצף שלך!`);
     if (payload.saverEarned) lines.push("🛡️ +1 מגן רצף על 10 ימים ברצף!");
+    // Rolls saved before the cap existed carry no max.
+    const max = payload.streakSaversMax;
+    const left = `${payload.streakSavers ?? 0}${max ? `/${max}` : ""}`;
+    if (payload.saversFull) lines.push(`🛡️ מלאי מגיני הרצף מלא (${left})`);
     if (!lines.length) return "";
-    const left = payload.streakSavers ?? 0;
     return lines.map((t) => `<span class="streak-saver">${t}</span>`).join("") +
-      `<span class="streak-note">מגיני רצף במלאי: ${left}</span>`;
+      (payload.saversFull ? "" : `<span class="streak-note">מגיני רצף במלאי: ${left}</span>`);
   }
 
   // Build (and optionally animate) the streak banner shown under the rating. The

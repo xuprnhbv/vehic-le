@@ -8,11 +8,11 @@ const SqliteStore = require("./session-store")(session);
 const passport = require("passport");
 
 const { startRefreshTimer, rollRecord, takeCachedRecord, fetchRecordByPlate, isDatasetEmpty, onOutage } = require("./dataset");
-const { buildRollPayload, streakBonus, earnsStreakSaver } = require("./scoring");
+const { buildRollPayload, streakBonus, earnsStreakSaver, SAVER_MAX } = require("./scoring");
 const {
   insertRoll, hasRolledToday, getTodayRank, getCurrentStreak, createMessage,
   settleStreakSavers, settleAllStreakSavers, countSavesSinceLastRoll, getStreakSavers, grantOutageSaver,
-  backfillStreakSavers, refundDeadStreakSaves, repairDstStreakRolls,
+  backfillStreakSavers, refundDeadStreakSaves, repairDstStreakRolls, trimStreakSavers,
 } = require("./db");
 const auth = require("./auth");
 const rolls = require("./rolls");
@@ -128,8 +128,14 @@ app.get("/api/roll", async (req, res) => {
         payload.streak = streak;
         payload.streakBonus = streakBonus(streak);
         payload.saversUsed = countSavesSinceLastRoll(req.user.id);
-        payload.saverEarned = earnsStreakSaver(streak);
-        payload.streakSavers = getStreakSavers(req.user.id) + (payload.saverEarned ? 1 : 0);
+        // A milestone reached with a full stock awards nothing (and must not flag the roll,
+        // or deleting it would take a saver back).
+        const savers = getStreakSavers(req.user.id);
+        const saverDue = earnsStreakSaver(streak);
+        payload.saverEarned = saverDue && savers < SAVER_MAX;
+        payload.saversFull = saverDue && savers >= SAVER_MAX;
+        payload.streakSavers = savers + (payload.saverEarned ? 1 : 0);
+        payload.streakSaversMax = SAVER_MAX;
         insertRoll(req.user.id, payload);
         rank = getTodayRank(req.user.id);
       } catch (err) {
@@ -193,7 +199,7 @@ app.use((err, req, res, next) => {
 });
 
 // Rolling is down (data.gov.il reports an empty registry) → one free streak saver
-// for everyone, at most once per Israel day (grantOutageSaver is idempotent).
+// for everyone below the cap, at most once per Israel day (grantOutageSaver is idempotent).
 onOutage(() => {
   if (grantOutageSaver()) console.log("[savers] dataset outage — granted everyone a streak saver");
 });
@@ -229,6 +235,14 @@ try {
   if (repaired !== null) console.log(`[streaks] DST repair: ${JSON.stringify(repaired)}`);
 } catch (err) {
   console.error(`[streaks] DST repair failed: ${err.message}`);
+}
+// Enforce the saver cap on older balances. Old balances are logged so they can be restored.
+try {
+  for (const { id, streak_savers } of trimStreakSavers()) {
+    console.log(`[savers] trimmed user #${id} from ${streak_savers} to ${SAVER_MAX} streak savers`);
+  }
+} catch (err) {
+  console.error(`[savers] trim failed: ${err.message}`);
 }
 settleSavers();
 setInterval(settleSavers, 10 * 60 * 1000).unref();

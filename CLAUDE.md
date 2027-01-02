@@ -96,9 +96,14 @@ A **streak saver** covers one missed day so the streak survives. Balance lives i
 (`walkStreak`/`liveStreakFrom` in [server/db.js](server/db.js)) treats saved days as
 bridges that **don't add** to the count (10 days → saver → roll = 11).
 
+- **Cap:** a user holds at most `SAVER_MAX` (10, in [server/scoring.js](server/scoring.js)).
+  Every grant is clamped to it and the excess is lost. The UI shows balances as `X/10`, using
+  the `streakSaversMax` the server sends. `trimStreakSavers` runs on each boot, after the
+  one-time migrations, and logs the old balance of anyone it cuts down.
 - **Earn:** a roll whose streak hits a multiple of 10 (`earnsStreakSaver` in
   [server/scoring.js](server/scoring.js)) gets +1, flagged by `rolls.saver_earned` so
-  `deleteRoll`/`deleteTodayRoll` take it back (no farming via re-rolls).
+  `deleteRoll`/`deleteTodayRoll` take it back (no farming via re-rolls). At the cap
+  the roll earns nothing: `saver_earned` stays 0 and the payload carries `saversFull`.
 - **Spend:** `settleStreakSavers` spends one per fully-missed day since the last
   rolled/saved day, through *yesterday* — but only when the balance covers the **whole**
   gap; an unbridgeable gap means the streak is already dead, so nothing is spent. It runs
@@ -106,13 +111,14 @@ bridges that **don't add** to the count (10 days → saver → roll = 11).
   an active streak meets each missed day as a gap of one and spends a saver per day
   until they run out.
 - **Outage gift:** when data.gov.il reports 0 rows, `dataset.js` fires `onOutage` and
-  `grantOutageSaver` gives *every* user +1, at most once per Israel day (`outage_grants`).
+  `grantOutageSaver` gives every user below the cap +1, at most once per Israel day (`outage_grants`).
   Generic fetch/HTTP failures don't trigger it.
 - **Admin grant:** the dashboard's users table shows each balance; `POST
   /api/admin/users/:id/streak-savers` (`adjustStreakSavers`) adds ±N (negative removes,
-  floored at 0) and `POST /api/admin/streak-savers/grant-all` gives +N to everyone.
-  Amounts are whole numbers capped at 100; each grant is logged with the admin's name.
-- The roll payload carries `saversUsed`, `saverEarned`, `streakSavers` for the banner.
+  kept within 0–10) and `POST /api/admin/streak-savers/grant-all` gives +N to everyone
+  below the cap. Amounts are whole numbers up to 10; each grant is logged with the admin's name.
+- The roll payload carries `saversUsed`, `saverEarned`, `saversFull`, `streakSavers`,
+  `streakSaversMax` for the banner.
 - **Launch backfill:** `backfillStreakSavers` ran once at the first boot with savers, giving
   each user `floor(live streak / 10)`. The `data_migrations` table records it so it never
   repeats — reuse that table for other one-time data migrations.

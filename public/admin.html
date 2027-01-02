@@ -290,10 +290,13 @@
 
       // ── Users ──────────────────────────────────────────────────────────────
 
+      let saversMax; // sent with the users list
+
       async function loadUsers(q) {
         try {
           const url = q ? `/api/admin/users?q=${encodeURIComponent(q)}` : "/api/admin/users";
-          const { users } = await (await fetch(url)).json();
+          const { users, streakSaversMax } = await (await fetch(url)).json();
+          saversMax = streakSaversMax;
           pager.users.data = users;
           pager.users.page = 0;
           renderUsers();
@@ -319,10 +322,10 @@
               <td>${u.email_verified ? "✓" : "✗"}</td>
               <td>${u.is_admin ? "✓" : "—"}</td>
               <td class="mono">${u.roll_count}</td>
-              <td class="mono">${u.streak_savers}</td>
+              <td class="mono">${u.streak_savers}/${saversMax}</td>
               <td style="font-size:0.8rem">${date}</td>
               <td class="action-cell">
-                <button class="admin-btn savers-btn" data-id="${u.id}" data-name="${u.username}" data-savers="${u.streak_savers}">
+                <button class="admin-btn savers-btn" data-id="${u.id}" data-name="${u.username}" data-savers="${u.streak_savers}/${saversMax}">
                   🛟 שומרים
                 </button>
                 <button class="admin-btn reset-roll-btn" data-id="${u.id}" data-name="${u.username}" ${!u.rolled_today ? 'disabled style="opacity:0.35;cursor:default"' : ''}>
@@ -569,7 +572,7 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) { alert(data.error || "שגיאה"); return; }
-        alert(`הוענקו ${amount} שומרי רצף ל-${data.users} משתמשים.`);
+        alert(`הוענקו עד ${amount} שומרי רצף ל-${data.users} משתמשים (מי שהמלאי שלו מלא לא קיבל).`);
         loadUsers(document.getElementById("userSearch").value.trim());
       });
 
