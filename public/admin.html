@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Vehic-le · ניהול</title>
   <meta name="robots" content="noindex, nofollow" />
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
@@ -11,15 +11,27 @@
   <meta name="theme-color" content="#0f172a" />
   <link rel="apple-touch-icon" href="/icons/icon-192.png" />
 </head>
-<body>
+<body class="admin-page">
+  <!-- Icons: 24px grid, 1.8 stroke, drawn with currentColor -->
+  <svg class="hidden" aria-hidden="true">
+    <symbol id="i-overview" viewBox="0 0 24 24"><path d="M4 16a8 8 0 1 1 16 0M12 16l4-5M4 20h16" /></symbol>
+    <symbol id="i-messages" viewBox="0 0 24 24"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" /></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8" /></symbol>
+    <symbol id="i-rolls" viewBox="0 0 24 24"><rect x="2.5" y="7" width="19" height="10" rx="2" /><path d="M6.5 7v10M10 12h2M15 12h3" /></symbol>
+    <symbol id="i-popups" viewBox="0 0 24 24"><path d="M4 10v4h3l8 5V5l-8 5H4ZM18.5 9a4.5 4.5 0 0 1 0 6" /></symbol>
+    <symbol id="i-logs" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="m7 9 3 3-3 3M13 15h4" /></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" /></symbol>
+  </svg>
+
   <main class="app">
-    <nav class="topbar">
+    <nav class="topbar" aria-label="האתר">
       <div class="topbar-start">
         <a class="topbar-brand" href="/">Vehic-le</a>
         <div class="nav-links">
           <a href="/" class="nav-btn">גלגול</a>
-          <a href="/rate.html" class="nav-btn">דרג את הרכב שלי</a>
-          <a href="/leaderboard.html" class="nav-btn">טבלת מובילים</a>
+          <a href="/rate.html" class="nav-btn">דרג <span class="nav-wide">את הרכב שלי</span><span class="nav-narrow">רכב</span></a>
+          <a href="/leaderboard.html" class="nav-btn"><span class="nav-wide">טבלת </span>מובילים</a>
           <a href="/history.html" class="nav-btn">היסטוריה</a>
           <a href="/admin.html" class="nav-btn nav-active">ניהול</a>
         </div>
@@ -27,178 +39,135 @@
       <div id="authArea" class="auth-area"></div>
     </nav>
 
-    <header>
-      <h1>לוח ניהול</h1>
-      <p class="tagline">סטטיסטיקות, משתמשים, גלגולים ולוגים</p>
-    </header>
-
-    <!-- Messages -->
-    <section class="list-panel">
-      <div class="section-header">
-        <h2 class="section-title">הודעות <span id="msgUnreadBadge" class="msg-unread-badge hidden">0</span></h2>
+    <div class="ad-layout">
+      <div class="ad-side">
+        <h1 class="ad-brand">לוח ניהול</h1>
+        <!-- Sidebar on wide screens, bottom tab bar on phones -->
+        <nav class="ad-nav" id="adminNav" aria-label="ניהול">
+          <a href="#overview"><svg class="icon"><use href="#i-overview" /></svg><span>סקירה</span></a>
+          <a href="#messages"><svg class="icon"><use href="#i-messages" /></svg><span>הודעות</span><b class="ad-count hidden" id="msgUnreadBadge"></b></a>
+          <a href="#users"><svg class="icon"><use href="#i-users" /></svg><span>משתמשים</span></a>
+          <a href="#rolls"><svg class="icon"><use href="#i-rolls" /></svg><span>גלגולים</span></a>
+          <a href="#popups"><svg class="icon"><use href="#i-popups" /></svg><span>פופאפים</span></a>
+          <a href="#logs"><svg class="icon"><use href="#i-logs" /></svg><span>לוגים</span></a>
+        </nav>
       </div>
-      <table class="score-table" id="messagesTable">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>מאת</th>
-            <th>מייל</th>
-            <th>הודעה</th>
-            <th>תאריך</th>
-            <th>פעולות</th>
-          </tr>
-        </thead>
-        <tbody id="messagesTbody"></tbody>
-      </table>
-      <p class="empty-msg hidden" id="messagesEmpty">אין הודעות.</p>
-      <div class="pagination hidden" id="messagesPager">
-        <button class="admin-btn pager-prev">‹ הקודם</button>
-        <span class="pager-info"></span>
-        <button class="admin-btn pager-next">הבא ›</button>
-      </div>
-    </section>
 
-    <!-- Announcements (site popups) -->
-    <section class="list-panel" style="margin-top:1.5rem">
-      <h2 class="section-title">פופאפים לאתר</h2>
-      <div class="announce-admin">
-        <form id="announceForm" class="announce-form">
-          <label>טקסט ההודעה
-            <textarea id="announceText" rows="6" placeholder="כתבו כאן את ההודעה…" required></textarea>
-          </label>
-          <p class="announce-hint">
-            עיצוב: <code>**מודגש**</code> · <code>*נטוי*</code> · צבע:
-            <code>{accent|טקסט}</code> <code>{green|…}</code> <code>{blue|…}</code>
-            <code>{red|…}</code> <code>{muted|…}</code> · שורה ריקה = פסקה חדשה.
-          </p>
-          <div class="announce-form-row">
-            <label>זמן תצוגה (שעות)
-              <input id="announceHours" type="number" min="0.25" step="0.25" value="24" required />
-            </label>
-            <button type="submit" class="admin-btn">פרסם פופאפ</button>
+      <div class="ad-main">
+        <section class="ad-view" id="view-overview" aria-labelledby="t-overview">
+          <h2 class="ad-title" id="t-overview">סקירה</h2>
+          <div class="ad-list" id="overviewNow"></div>
+          <div class="ad-stats" id="overviewStats"><div class="ad-skeleton"></div></div>
+        </section>
+
+        <section class="ad-view hidden" id="view-messages" aria-labelledby="t-messages">
+          <h2 class="ad-title" id="t-messages">הודעות</h2>
+          <div class="ad-list" id="messagesList"><div class="ad-skeleton"></div></div>
+          <div class="ad-pager hidden" id="messagesPager"></div>
+        </section>
+
+        <section class="ad-view hidden" id="view-users" aria-labelledby="t-users">
+          <h2 class="ad-title" id="t-users">משתמשים</h2>
+          <div class="ad-tools">
+            <input id="userSearch" type="search" class="ad-input ad-grow" placeholder="שם משתמש או מייל" aria-label="חיפוש משתמשים" />
           </div>
-          <div class="form-msg" id="announceMsg"></div>
-        </form>
-        <div class="announce-preview-wrap">
-          <div class="announce-preview-label">תצוגה מקדימה</div>
-          <div class="announce-body" id="announcePreview"></div>
-        </div>
-      </div>
-      <table class="score-table" id="announcementsTable" style="margin-top:1.25rem">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>הודעה</th>
-            <th>מתחיל</th>
-            <th>מסתיים</th>
-            <th>סטטוס</th>
-            <th>פעולות</th>
-          </tr>
-        </thead>
-        <tbody id="announcementsTbody"></tbody>
-      </table>
-      <p class="empty-msg hidden" id="announcementsEmpty">אין פופאפים.</p>
-    </section>
+          <details class="ad-row ad-gift">
+            <summary>
+              <span>שומרי רצף לכל המשתמשים</span>
+              <svg class="icon ad-chevron"><use href="#i-chevron" /></svg>
+            </summary>
+            <form class="ad-row-body ad-savers" id="grantAllForm">
+              <label for="grantAllAmount">כמה להעניק לכל אחד</label>
+              <input id="grantAllAmount" class="ad-input" type="number" inputmode="numeric" min="1" max="10" step="1" value="1" required />
+              <button class="ad-btn">הענק לכולם</button>
+            </form>
+          </details>
+          <div class="ad-list" id="usersList"><div class="ad-skeleton"></div></div>
+          <div class="ad-pager hidden" id="usersPager"></div>
+        </section>
 
-    <!-- Stats -->
-    <section class="list-panel" style="margin-top:1.5rem">
-      <h2 class="section-title">סטטיסטיקות</h2>
-      <div class="stats-grid" id="statsGrid">
-        <div class="stat-card"><div class="stat-value">…</div><div class="stat-label">טוען</div></div>
-      </div>
-    </section>
+        <section class="ad-view hidden" id="view-rolls" aria-labelledby="t-rolls">
+          <h2 class="ad-title" id="t-rolls">גלגולים</h2>
+          <p class="ad-sub">100 הגלגולים האחרונים באתר. הסינון פועל בתוכם.</p>
+          <div class="ad-tools">
+            <input id="rollUserFilter" type="search" class="ad-input ad-grow" placeholder="שם משתמש" aria-label="סינון לפי משתמש" />
+            <select id="rollTierFilter" class="ad-input" aria-label="סינון לפי דירוג">
+              <option value="">כל הדירוגים</option>
+              <option>S</option>
+              <option>A</option>
+              <option>B</option>
+              <option>C</option>
+              <option>D</option>
+              <option>F</option>
+            </select>
+          </div>
+          <div class="ad-list" id="rollsList"><div class="ad-skeleton"></div></div>
+          <div class="ad-pager hidden" id="rollsPager"></div>
+        </section>
 
-    <!-- Users -->
-    <section class="list-panel" style="margin-top:1.5rem">
-      <div class="section-header">
-        <h2 class="section-title">משתמשים</h2>
-        <div class="admin-filters">
-          <input id="userSearch" type="search" placeholder="חפש לפי שם משתמש או מייל…" class="admin-search" />
-          <button id="grantAllSaversBtn" class="admin-btn">🛟 שומר רצף לכולם</button>
-        </div>
-      </div>
-      <table class="score-table" id="usersTable">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>שם משתמש</th>
-            <th>מייל</th>
-            <th>מאומת</th>
-            <th>מנהל</th>
-            <th>גלגולים</th>
-            <th>שומרי רצף</th>
-            <th>נרשם</th>
-            <th>פעולות</th>
-          </tr>
-        </thead>
-        <tbody id="usersTbody"></tbody>
-      </table>
-      <p class="empty-msg hidden" id="usersEmpty">לא נמצאו משתמשים.</p>
-      <div class="pagination hidden" id="usersPager">
-        <button class="admin-btn pager-prev">‹ הקודם</button>
-        <span class="pager-info"></span>
-        <button class="admin-btn pager-next">הבא ›</button>
-      </div>
-    </section>
+        <section class="ad-view hidden" id="view-popups" aria-labelledby="t-popups">
+          <h2 class="ad-title" id="t-popups">פופאפים</h2>
+          <form id="announceForm" class="ad-compose">
+            <div class="ad-compose-text">
+              <label for="announceText">טקסט ההודעה</label>
+              <div class="ad-format" id="announceFormat" role="group" aria-label="עיצוב הטקסט המסומן">
+                <button type="button" data-open="**" data-close="**"><b>מודגש</b></button>
+                <button type="button" data-open="*" data-close="*"><i>נטוי</i></button>
+                <button type="button" data-open="{accent|" data-close="}" class="md-accent">צהוב</button>
+                <button type="button" data-open="{green|" data-close="}" class="md-green">ירוק</button>
+                <button type="button" data-open="{blue|" data-close="}" class="md-blue">כחול</button>
+                <button type="button" data-open="{red|" data-close="}" class="md-red">אדום</button>
+                <button type="button" data-open="{muted|" data-close="}" class="md-muted">אפור</button>
+              </div>
+              <textarea id="announceText" class="ad-input" rows="6" maxlength="2000" placeholder="כתבו כאן את ההודעה…" required></textarea>
+              <p class="ad-hint">מסמנים טקסט ובוחרים עיצוב. שורה ריקה פותחת פסקה חדשה.</p>
+            </div>
+            <div class="ad-compose-preview">
+              <h3>תצוגה מקדימה</h3>
+              <div class="announce-body" id="announcePreview"></div>
+            </div>
+            <div class="ad-compose-send">
+              <label for="announceHours">זמן תצוגה (שעות)</label>
+              <input id="announceHours" class="ad-input" type="number" inputmode="decimal" min="0.25" step="0.25" value="24" required />
+              <button class="ad-btn ad-btn-primary">פרסם פופאפ</button>
+            </div>
+          </form>
+          <h3 class="ad-subtitle">פופאפים שפורסמו</h3>
+          <div class="ad-list" id="announcementsList"><div class="ad-skeleton"></div></div>
+        </section>
 
-    <!-- Rolls -->
-    <section class="list-panel" style="margin-top:1.5rem">
-      <div class="section-header">
-        <h2 class="section-title">גלגולים אחרונים</h2>
-        <div class="admin-filters">
-          <input id="rollUserFilter" type="search" placeholder="סנן לפי משתמש…" class="admin-search" style="width:160px" />
-          <select id="rollTierFilter" class="admin-select">
-            <option value="">כל הדירוגים</option>
-            <option>S</option>
-            <option>A</option>
-            <option>B</option>
-            <option>C</option>
-            <option>D</option>
-            <option>F</option>
-          </select>
-        </div>
+        <section class="ad-view hidden" id="view-logs" aria-labelledby="t-logs">
+          <h2 class="ad-title" id="t-logs">לוגים</h2>
+          <div class="ad-tools">
+            <select id="logLimit" class="ad-input" aria-label="כמות שורות">
+              <option value="50">50 שורות</option>
+              <option value="200" selected>200 שורות</option>
+              <option value="500">500 שורות</option>
+            </select>
+            <button type="button" id="refreshLogsBtn" class="ad-btn">רענן</button>
+            <span class="ad-hint">מתעדכן כל 10 שניות</span>
+          </div>
+          <pre class="log-viewer" id="logViewer" tabindex="0" aria-label="לוגים של השרת">טוען לוגים…</pre>
+        </section>
       </div>
-      <table class="score-table" id="rollsTable">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>משתמש</th>
-            <th>לוחית</th>
-            <th>דירוג</th>
-            <th>ניקוד</th>
-            <th>תאריך</th>
-            <th>פעולות</th>
-          </tr>
-        </thead>
-        <tbody id="rollsTbody"></tbody>
-      </table>
-      <p class="empty-msg hidden" id="rollsEmpty">אין גלגולים.</p>
-      <div class="pagination hidden" id="rollsPager">
-        <button class="admin-btn pager-prev">‹ הקודם</button>
-        <span class="pager-info"></span>
-        <button class="admin-btn pager-next">הבא ›</button>
-      </div>
-    </section>
-
-    <!-- Logs -->
-    <section class="list-panel" style="margin-top:1.5rem">
-      <div class="section-header">
-        <h2 class="section-title">לוגים</h2>
-        <div class="admin-filters">
-          <select id="logLimit" class="admin-select">
-            <option value="50">50 שורות</option>
-            <option value="200" selected>200 שורות</option>
-            <option value="500">500 שורות</option>
-          </select>
-          <button id="refreshLogsBtn" class="admin-btn">רענן</button>
-        </div>
-      </div>
-      <pre class="log-viewer" id="logViewer">טוען לוגים…</pre>
-    </section>
+    </div>
   </main>
 
+  <dialog class="ad-dialog" id="confirmDialog" aria-labelledby="confirmTitle">
+    <form method="dialog">
+      <h2 id="confirmTitle"></h2>
+      <p id="confirmText"></p>
+      <div class="ad-dialog-actions">
+        <button class="ad-btn" id="confirmOk" value="ok"></button>
+        <button class="ad-btn" value="" autofocus>ביטול</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="ad-toast" id="toast" role="status"></div>
+
   <footer class="site-footer">
-    <nav class="footer-links">
+    <nav class="footer-links" aria-label="קישורים נוספים">
       <a href="/contact.html" class="footer-link">צרו איתי קשר</a>
       <a href="/privacy.html" class="footer-link">מדיניות פרטיות</a>
     </nav>
@@ -207,484 +176,6 @@
   <script src="nav.js"></script>
   <script src="push.js"></script>
   <script src="markdown.js"></script>
-  <script>
-    (async function () {
-      // Auth guard — redirect if not admin.
-      let currentUser;
-      try {
-        const meRes = await fetch("/api/auth/me");
-        const { user } = await meRes.json();
-        if (!user?.isAdmin) { location.href = "/"; return; }
-        currentUser = user;
-      } catch {
-        location.href = "/";
-        return;
-      }
-
-      // ── Pagination (client-side, 20 rows per page) ─────────────────────────
-
-      const PAGE_SIZE = 20;
-      const pager = {
-        messages: { data: [], page: 0 },
-        users:    { data: [], page: 0 },
-        rolls:    { data: [], page: 0 },
-      };
-
-      function pageSlice(key) {
-        const s = pager[key];
-        return s.data.slice(s.page * PAGE_SIZE, s.page * PAGE_SIZE + PAGE_SIZE);
-      }
-
-      function renderPager(key) {
-        const s = pager[key];
-        const totalPages = Math.max(1, Math.ceil(s.data.length / PAGE_SIZE));
-        if (s.page > totalPages - 1) s.page = totalPages - 1;
-        if (s.page < 0) s.page = 0;
-        const el = document.getElementById(key + "Pager");
-        if (s.data.length <= PAGE_SIZE) { el.classList.add("hidden"); return; }
-        el.classList.remove("hidden");
-        el.querySelector(".pager-info").textContent = `עמוד ${s.page + 1} מתוך ${totalPages}`;
-        el.querySelector(".pager-prev").disabled = s.page === 0;
-        el.querySelector(".pager-next").disabled = s.page >= totalPages - 1;
-      }
-
-      const renderers = {}; // populated below with renderMessages/renderUsers/renderRolls
-
-      for (const key of ["messages", "users", "rolls"]) {
-        const el = document.getElementById(key + "Pager");
-        el.querySelector(".pager-prev").addEventListener("click", () => { pager[key].page--; renderers[key](); });
-        el.querySelector(".pager-next").addEventListener("click", () => { pager[key].page++; renderers[key](); });
-      }
-
-      // ── Stats ──────────────────────────────────────────────────────────────
-
-      async function loadStats() {
-        try {
-          const data = await (await fetch("/api/admin/stats")).json();
-          const grid = document.getElementById("statsGrid");
-          const cards = [
-            ["סך משתמשים",          data.totalUsers],
-            ["משתמשים חדשים היום",  data.newToday],
-            ["חדשים — 7 ימים",      data.newLast7],
-            ["חדשים — 30 ימים",     data.newLast30],
-            ["סך גלגולים",          data.totalRolls],
-            ["גלגולים היום",        data.rollsToday],
-            ["גלגולים — 7 ימים",   data.rollsLast7],
-            ["פעילים היום",         data.activeToday],
-          ];
-          const tierMap = Object.fromEntries((data.tierDist || []).map(t => [t.tier, t.cnt]));
-          grid.innerHTML =
-            cards.map(([label, val]) =>
-              `<div class="stat-card"><div class="stat-value">${val}</div><div class="stat-label">${label}</div></div>`
-            ).join("") +
-            ["S","A","B","C","D","F"].map(t =>
-              `<div class="stat-card">
-                <div class="stat-value">${tierMap[t] ?? 0}</div>
-                <div class="stat-label"><span class="tier-pill tier-${t.toLowerCase()}">${t}</span></div>
-              </div>`
-            ).join("");
-        } catch {
-          document.getElementById("statsGrid").textContent = "תקלה בטעינת סטטיסטיקות.";
-        }
-      }
-
-      // ── Users ──────────────────────────────────────────────────────────────
-
-      let saversMax; // sent with the users list
-
-      async function loadUsers(q) {
-        try {
-          const url = q ? `/api/admin/users?q=${encodeURIComponent(q)}` : "/api/admin/users";
-          const { users, streakSaversMax } = await (await fetch(url)).json();
-          saversMax = streakSaversMax;
-          pager.users.data = users;
-          pager.users.page = 0;
-          renderUsers();
-        } catch {
-          document.getElementById("usersEmpty").textContent = "תקלה בטעינת משתמשים.";
-          document.getElementById("usersEmpty").classList.remove("hidden");
-        }
-      }
-
-      function renderUsers() {
-          const tbody  = document.getElementById("usersTbody");
-          const empty  = document.getElementById("usersEmpty");
-          tbody.innerHTML = "";
-          if (!pager.users.data.length) { empty.classList.remove("hidden"); renderPager("users"); return; }
-          empty.classList.add("hidden");
-          for (const u of pageSlice("users")) {
-            const date = new Date(u.created_at.replace(" ", "T") + "Z").toLocaleDateString("he-IL");
-            const tr = document.createElement("tr");
-            tr.innerHTML = `
-              <td class="mono">${u.id}</td>
-              <td>${u.username}</td>
-              <td class="mono" style="font-size:0.8rem">${u.email}</td>
-              <td>${u.email_verified ? "✓" : "✗"}</td>
-              <td>${u.is_admin ? "✓" : "—"}</td>
-              <td class="mono">${u.roll_count}</td>
-              <td class="mono">${u.streak_savers}/${saversMax}</td>
-              <td style="font-size:0.8rem">${date}</td>
-              <td class="action-cell">
-                <button class="admin-btn savers-btn" data-id="${u.id}" data-name="${u.username}" data-savers="${u.streak_savers}/${saversMax}">
-                  🛟 שומרים
-                </button>
-                <button class="admin-btn reset-roll-btn" data-id="${u.id}" data-name="${u.username}" ${!u.rolled_today ? 'disabled style="opacity:0.35;cursor:default"' : ''}>
-                  אפס גלגול היום
-                </button>
-                ${u.id !== currentUser.id ? `
-                  <button class="admin-btn toggle-admin-btn" data-id="${u.id}" data-is-admin="${u.is_admin}">
-                    ${u.is_admin ? "הסר מנהל" : "הפוך למנהל"}
-                  </button>
-                  <button class="admin-btn danger-btn delete-user-btn" data-id="${u.id}" data-name="${u.username}">
-                    מחק
-                  </button>
-                ` : '<span style="color:var(--muted);font-size:0.8rem">אתה</span>'}
-              </td>`;
-            tbody.appendChild(tr);
-          }
-          renderPager("users");
-      }
-      renderers.users = renderUsers;
-
-      // ── Rolls ──────────────────────────────────────────────────────────────
-
-      async function loadRolls() {
-        try {
-          const userQ = document.getElementById("rollUserFilter").value.trim();
-          const tierQ = document.getElementById("rollTierFilter").value;
-          const params = new URLSearchParams();
-          if (userQ) params.set("user", userQ);
-          if (tierQ) params.set("tier", tierQ);
-          const { rolls } = await (await fetch(`/api/admin/rolls?${params}`)).json();
-          pager.rolls.data = rolls;
-          pager.rolls.page = 0;
-          renderRolls();
-        } catch {
-          document.getElementById("rollsEmpty").textContent = "תקלה בטעינת גלגולים.";
-          document.getElementById("rollsEmpty").classList.remove("hidden");
-        }
-      }
-
-      function renderRolls() {
-          const tbody = document.getElementById("rollsTbody");
-          const empty = document.getElementById("rollsEmpty");
-          tbody.innerHTML = "";
-          if (!pager.rolls.data.length) { empty.classList.remove("hidden"); renderPager("rolls"); return; }
-          empty.classList.add("hidden");
-          const offset = pager.rolls.page * PAGE_SIZE;
-          pageSlice("rolls").forEach((r, i) => {
-            const date = new Date(r.created_at.replace(" ", "T") + "Z").toLocaleString("he-IL");
-            const tr = document.createElement("tr");
-            tr.innerHTML = `
-              <td>${offset + i + 1}</td>
-              <td>${r.username}</td>
-              <td class="mono">${r.plate_display}</td>
-              <td><span class="tier-pill tier-${r.tier.toLowerCase()}">${r.tier}</span></td>
-              <td class="mono">${r.score}</td>
-              <td style="font-size:0.8rem">${date}</td>
-              <td>
-                <button class="admin-btn danger-btn delete-roll-btn" data-id="${r.id}">מחק</button>
-              </td>`;
-            tbody.appendChild(tr);
-          });
-          renderPager("rolls");
-      }
-      renderers.rolls = renderRolls;
-
-      // ── Logs ───────────────────────────────────────────────────────────────
-
-      async function loadLogs() {
-        try {
-          const limit = document.getElementById("logLimit").value;
-          const { logs } = await (await fetch(`/api/admin/logs?limit=${limit}`)).json();
-          const viewer = document.getElementById("logViewer");
-          if (!logs.length) { viewer.textContent = "אין לוגים עדיין."; return; }
-          viewer.innerHTML = logs.map(entry => {
-            const time = new Date(entry.ts).toLocaleTimeString("he-IL");
-            const cls  = `log-${entry.level}`;
-            const msg  = entry.msg.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-            return `<span class="${cls}">[${time}] ${msg}</span>`;
-          }).join("\n");
-          viewer.scrollTop = viewer.scrollHeight;
-        } catch {
-          document.getElementById("logViewer").textContent = "תקלה בטעינת לוגים.";
-        }
-      }
-
-      // ── Messages ───────────────────────────────────────────────────────────
-
-      function esc(s) {
-        return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-      }
-
-      async function loadMessages() {
-        try {
-          const { messages, unread } = await (await fetch("/api/admin/messages")).json();
-          const badge = document.getElementById("msgUnreadBadge");
-          badge.textContent = unread;
-          badge.classList.toggle("hidden", !unread);
-          pager.messages.data = messages;
-          renderMessages();
-        } catch {
-          document.getElementById("messagesEmpty").textContent = "תקלה בטעינת הודעות.";
-          document.getElementById("messagesEmpty").classList.remove("hidden");
-        }
-      }
-
-      function renderMessages() {
-          const tbody = document.getElementById("messagesTbody");
-          const empty = document.getElementById("messagesEmpty");
-          tbody.innerHTML = "";
-          if (!pager.messages.data.length) { empty.classList.remove("hidden"); renderPager("messages"); return; }
-          empty.classList.add("hidden");
-          for (const m of pageSlice("messages")) {
-            const date = new Date(m.created_at.replace(" ", "T") + "Z").toLocaleString("he-IL");
-            const tr = document.createElement("tr");
-            tr.className = m.is_read ? "msg-read" : "msg-unread";
-            tr.innerHTML = `
-              <td class="mono">${m.id}</td>
-              <td>${m.username ? esc(m.username) : "אנונימי"}</td>
-              <td class="mono" style="font-size:0.8rem">${m.email ? esc(m.email) : "—"}</td>
-              <td><button class="admin-btn msg-toggle-btn" data-id="${m.id}">הצג הודעה ▾</button></td>
-              <td style="font-size:0.8rem">${date}</td>
-              <td class="action-cell">
-                <button class="admin-btn toggle-read-btn" data-id="${m.id}" data-is-read="${m.is_read}">
-                  ${m.is_read ? "סמן כלא נקרא" : "סמן כנקרא"}
-                </button>
-                <button class="admin-btn danger-btn delete-msg-btn" data-id="${m.id}">מחק</button>
-              </td>`;
-            tbody.appendChild(tr);
-
-            const detailTr = document.createElement("tr");
-            detailTr.className = "msg-detail hidden";
-            detailTr.innerHTML = `<td colspan="6"><div class="msg-body-cell">${esc(m.body)}</div></td>`;
-            tbody.appendChild(detailTr);
-          }
-          renderPager("messages");
-      }
-      renderers.messages = renderMessages;
-
-      document.getElementById("messagesTbody").addEventListener("click", async (e) => {
-        const expandBtn = e.target.closest(".msg-toggle-btn");
-        const toggleBtn = e.target.closest(".toggle-read-btn");
-        const deleteBtn = e.target.closest(".delete-msg-btn");
-
-        if (expandBtn) {
-          const detailTr = expandBtn.closest("tr").nextElementSibling;
-          const open = !detailTr.classList.contains("hidden");
-          detailTr.classList.toggle("hidden", open);
-          expandBtn.textContent = open ? "הצג הודעה ▾" : "הסתר הודעה ▴";
-        }
-
-        if (toggleBtn) {
-          const id = toggleBtn.dataset.id;
-          const isRead = toggleBtn.dataset.isRead === "1";
-          const res = await fetch(`/api/admin/messages/${id}/read`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ isRead: !isRead }),
-          });
-          if (!res.ok) { const { error } = await res.json(); alert(error); return; }
-          loadMessages();
-        }
-
-        if (deleteBtn) {
-          const id = deleteBtn.dataset.id;
-          if (!confirm(`למחוק הודעה #${id}?`)) return;
-          const res = await fetch(`/api/admin/messages/${id}`, { method: "DELETE" });
-          if (!res.ok) { const { error } = await res.json(); alert(error); return; }
-          loadMessages();
-        }
-      });
-
-      // ── Event delegation ───────────────────────────────────────────────────
-
-      document.getElementById("usersTbody").addEventListener("click", async (e) => {
-        const toggleBtn   = e.target.closest(".toggle-admin-btn");
-        const deleteBtn   = e.target.closest(".delete-user-btn");
-        const resetRollBtn = e.target.closest(".reset-roll-btn:not([disabled])");
-        const saversBtn   = e.target.closest(".savers-btn");
-        const q = document.getElementById("userSearch").value.trim();
-
-        if (saversBtn) {
-          const id   = saversBtn.dataset.id;
-          const name = saversBtn.dataset.name;
-          const raw  = prompt(
-            `כמה שומרי רצף להעניק ל"${name}"? (יתרה נוכחית: ${saversBtn.dataset.savers})
-מספר שלילי מוריד שומרים.`,
-            "1"
-          );
-          if (raw === null) return;
-          const res = await fetch(`/api/admin/users/${id}/streak-savers`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ amount: Number(raw.trim()) }),
-          });
-          const data = await res.json().catch(() => ({}));
-          if (!res.ok) { alert(data.error || "שגיאה"); return; }
-          loadUsers(q);
-        }
-
-        if (resetRollBtn) {
-          const id   = resetRollBtn.dataset.id;
-          const name = resetRollBtn.dataset.name;
-          if (!confirm(`לאפס את גלגול היום של "${name}"? הם יוכלו לגלגל שוב היום.`)) return;
-          const res = await fetch(`/api/admin/users/${id}/today-roll`, { method: "DELETE" });
-          if (!res.ok) { const { error } = await res.json(); alert(error); return; }
-          loadUsers(q);
-          loadRolls();
-        }
-
-        if (toggleBtn) {
-          const id = toggleBtn.dataset.id;
-          const isAdmin = toggleBtn.dataset.isAdmin === "1";
-          const verb = isAdmin ? "הסרת הרשאות מנהל מ" : "מתן הרשאות מנהל ל";
-          if (!confirm(`${verb}משתמש #${id}?`)) return;
-          const res = await fetch(`/api/admin/users/${id}/admin`, {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ isAdmin: !isAdmin }),
-          });
-          if (!res.ok) { const { error } = await res.json(); alert(error); return; }
-          loadUsers(q);
-        }
-
-        if (deleteBtn) {
-          const id   = deleteBtn.dataset.id;
-          const name = deleteBtn.dataset.name;
-          if (!confirm(`למחוק את המשתמש "${name}"?\nפעולה זו אינה הפיכה וכוללת מחיקת כל גלגוליו.`)) return;
-          const res = await fetch(`/api/admin/users/${id}`, { method: "DELETE" });
-          if (!res.ok) { const { error } = await res.json(); alert(error); return; }
-          loadUsers(q);
-          loadRolls();
-        }
-      });
-
-      document.getElementById("grantAllSaversBtn").addEventListener("click", async () => {
-        const raw = prompt("כמה שומרי רצף להעניק לכל המשתמשים?", "1");
-        if (raw === null) return;
-        const amount = Number(raw.trim());
-        if (!confirm(`להעניק ${amount} שומרי רצף לכל המשתמשים?`)) return;
-        const res = await fetch("/api/admin/streak-savers/grant-all", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ amount }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) { alert(data.error || "שגיאה"); return; }
-        alert(`הוענקו עד ${amount} שומרי רצף ל-${data.users} משתמשים (מי שהמלאי שלו מלא לא קיבל).`);
-        loadUsers(document.getElementById("userSearch").value.trim());
-      });
-
-      document.getElementById("rollsTbody").addEventListener("click", async (e) => {
-        const deleteBtn = e.target.closest(".delete-roll-btn");
-        if (deleteBtn) {
-          const id = deleteBtn.dataset.id;
-          if (!confirm(`למחוק גלגול #${id}?`)) return;
-          const res = await fetch(`/api/admin/rolls/${id}`, { method: "DELETE" });
-          if (!res.ok) { const { error } = await res.json(); alert(error); return; }
-          loadRolls();
-        }
-      });
-
-      // ── Filters & search ───────────────────────────────────────────────────
-
-      let searchTimer;
-      document.getElementById("userSearch").addEventListener("input", (e) => {
-        clearTimeout(searchTimer);
-        searchTimer = setTimeout(() => loadUsers(e.target.value.trim()), 300);
-      });
-      document.getElementById("rollUserFilter").addEventListener("input", () => {
-        clearTimeout(searchTimer);
-        searchTimer = setTimeout(loadRolls, 300);
-      });
-      document.getElementById("rollTierFilter").addEventListener("change", loadRolls);
-      document.getElementById("logLimit").addEventListener("change", loadLogs);
-      document.getElementById("refreshLogsBtn").addEventListener("click", loadLogs);
-
-      // ── Announcements (site popups) ──────────────────────────────────────────
-
-      const announceText = document.getElementById("announceText");
-      const announcePreview = document.getElementById("announcePreview");
-      const announceMsg = document.getElementById("announceMsg");
-
-      function renderPreview() {
-        const src = announceText.value.trim();
-        announcePreview.innerHTML = src
-          ? AnnounceMD.render(src)
-          : '<p style="color:var(--muted)">התצוגה המקדימה תופיע כאן…</p>';
-      }
-      announceText.addEventListener("input", renderPreview);
-      renderPreview();
-
-      async function loadAnnouncements() {
-        try {
-          const { announcements } = await (await fetch("/api/admin/announcements")).json();
-          const tbody = document.getElementById("announcementsTbody");
-          const empty = document.getElementById("announcementsEmpty");
-          tbody.innerHTML = "";
-          if (!announcements.length) { empty.classList.remove("hidden"); return; }
-          empty.classList.add("hidden");
-          for (const a of announcements) {
-            const fmt = (s) => new Date(s.replace(" ", "T") + "Z").toLocaleString("he-IL");
-            const preview = a.body.length > 60 ? a.body.slice(0, 60) + "…" : a.body;
-            const tr = document.createElement("tr");
-            tr.innerHTML = `
-              <td class="mono">${a.id}</td>
-              <td style="font-size:0.85rem">${esc(preview)}</td>
-              <td style="font-size:0.8rem">${fmt(a.starts_at)}</td>
-              <td style="font-size:0.8rem">${fmt(a.ends_at)}</td>
-              <td>${a.active
-                ? '<span class="md-green">פעיל</span>'
-                : '<span class="md-muted">הסתיים</span>'}</td>
-              <td><button class="admin-btn danger-btn delete-announce-btn" data-id="${a.id}">מחק</button></td>`;
-            tbody.appendChild(tr);
-          }
-        } catch {
-          document.getElementById("announcementsEmpty").textContent = "תקלה בטעינת פופאפים.";
-          document.getElementById("announcementsEmpty").classList.remove("hidden");
-        }
-      }
-
-      document.getElementById("announceForm").addEventListener("submit", async (e) => {
-        e.preventDefault();
-        announceMsg.textContent = "";
-        announceMsg.className = "form-msg";
-        const body = announceText.value.trim();
-        const hours = Number(document.getElementById("announceHours").value);
-        const res = await fetch("/api/admin/announcements", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ body, hours }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          announceMsg.textContent = data.error || "שגיאה בפרסום.";
-          announceMsg.className = "form-msg err";
-          return;
-        }
-        announceMsg.textContent = "הפופאפ פורסם!";
-        announceMsg.className = "form-msg ok";
-        announceText.value = "";
-        renderPreview();
-        loadAnnouncements();
-      });
-
-      document.getElementById("announcementsTbody").addEventListener("click", async (e) => {
-        const del = e.target.closest(".delete-announce-btn");
-        if (!del) return;
-        if (!confirm(`למחוק פופאפ #${del.dataset.id}?`)) return;
-        const res = await fetch(`/api/admin/announcements/${del.dataset.id}`, { method: "DELETE" });
-        if (!res.ok) { const { error } = await res.json().catch(() => ({})); alert(error || "שגיאה"); return; }
-        loadAnnouncements();
-      });
-
-      // ── Initial load ───────────────────────────────────────────────────────
-
-      await Promise.all([loadMessages(), loadStats(), loadUsers(), loadRolls(), loadLogs(), loadAnnouncements()]);
-
-      setInterval(loadLogs, 10_000);
-    })();
-  </script>
+  <script src="admin.js"></script>
 </body>
 </html>
