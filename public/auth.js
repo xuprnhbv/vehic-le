@@ -3,8 +3,6 @@
 
 (function () {
   const authChannel = new BroadcastChannel("vehic-le-auth");
-  const authArea = document.getElementById("authArea");
-  const historyLink = document.getElementById("historyLink");
   const notice = document.getElementById("authNotice");
   const modal = document.getElementById("authModal");
   const modalClose = document.getElementById("modalClose");
@@ -64,19 +62,11 @@
   }
 
   function renderLoggedOut() {
-    authArea.innerHTML = `<button type="button" class="login-trigger">התחבר / הרשם</button>`;
-    authArea.querySelector(".login-trigger").addEventListener("click", () => openModal("login"));
-    historyLink.classList.add("hidden");
+    Shell.show(null);
   }
 
   function renderLoggedIn(user) {
-    authArea.innerHTML = `
-      <span class="user-name"><span class="nav-wide">שלום, </span><a class="username-link" dir="auto" href="/profile.html?user=${encodeURIComponent(user.username)}" title="הפרופיל שלי">${user.username}</a></span>
-      <button type="button" class="logout-btn">התנתק</button>`;
-    authArea.querySelector(".logout-btn").addEventListener("click", logout);
-    historyLink.classList.remove("hidden");
-    const adminLink = document.getElementById("adminLink");
-    if (adminLink) adminLink.classList.toggle("hidden", !user.isAdmin);
+    Shell.show(user);
     window.dispatchEvent(new CustomEvent("auth:loggedIn"));
   }
 
@@ -280,6 +270,8 @@
     window.dispatchEvent(new CustomEvent("auth:loggedOut"));
   }
 
+  Shell.onAccountClick({ login: () => openModal("login"), logout });
+
   // Boot: figure out who we are and whether Google is available.
   async function init() {
     const justVerified = handleRedirectFlags();
@@ -303,7 +295,7 @@
         if (justVerified) showNotice("המייל אומת בהצלחה! אפשר להתחבר עכשיו.", "ok");
       }
     } catch {
-      renderLoggedOut();
+      if (!Shell.user) renderLoggedOut(); // offline: keep what's on screen
     }
   }
 

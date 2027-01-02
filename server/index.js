@@ -1,7 +1,6 @@
 require("./logger"); // must be first — patches console before any other module loads
 require("dotenv").config();
 
-const path = require("path");
 const express = require("express");
 const session = require("express-session");
 const SqliteStore = require("./session-store")(session);
@@ -14,6 +13,7 @@ const {
   settleStreakSavers, settleAllStreakSavers, countSavesSinceLastRoll, getStreakSavers, grantOutageSaver,
   backfillStreakSavers, refundDeadStreakSaves, repairDstStreakRolls, trimStreakSavers,
 } = require("./db");
+const assets = require("./assets");
 const auth = require("./auth");
 const rolls = require("./rolls");
 const reactions = require("./reactions");
@@ -27,6 +27,14 @@ const PORT = process.env.PORT || 3000;
 // plain HTTP. Without this, Express sees req.secure=false and won't set the
 // session cookie when secure:true is configured, logging users out on every request.
 app.set("trust proxy", 1);
+
+app.use((req, _res, next) => {
+  console.log(`[http] ${req.method} ${req.path}`);
+  next();
+});
+
+// Pages and assets need no session, so they're served before the session lookup.
+app.use(assets.router);
 
 app.use(express.json());
 
@@ -49,19 +57,12 @@ app.use(
 app.use(passport.initialize());
 app.use(passport.session());
 
-app.use((req, _res, next) => {
-  console.log(`[http] ${req.method} ${req.path}`);
-  next();
-});
-
 // Auth + user-data routes.
 app.use("/api/auth", auth.router);
 app.use("/api", rolls.router);
 app.use("/api", reactions.router);
 app.use("/api/admin", admin.router);
 app.use("/api/push", push.router);
-
-app.use(express.static(path.join(__dirname, "..", "public")));
 
 // Public contact form. Anyone (logged-in or anonymous) may send a message; it
 // lands in the admin dashboard. Tiny in-memory rate limiter slows spam per IP.

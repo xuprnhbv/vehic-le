@@ -3,11 +3,14 @@
 (async function () {
   const $ = (id) => document.getElementById(id);
 
-  let me;
-  try {
-    me = (await (await fetch("/api/auth/me")).json()).user;
-  } catch { /* treated as logged out */ }
-  if (!me?.isAdmin) { location.href = "/"; return; }
+  // Start from the remembered login when it's an admin; the server check still runs, and
+  // the API refuses everyone else regardless.
+  const checked = fetch("/api/auth/me").then((r) => r.json()).then((d) => d.user).catch(() => null);
+  const leaveUnlessAdmin = (user) => { if (!user?.isAdmin) location.href = "/"; return user; };
+  let me = Shell.user;
+  if (me?.isAdmin) checked.then(leaveUnlessAdmin);
+  else me = leaveUnlessAdmin(await checked);
+  if (!me?.isAdmin) return;
 
   // ── Helpers ──────────────────────────────────────────────────────────────
 
