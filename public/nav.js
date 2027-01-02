@@ -8,11 +8,9 @@
   function renderLoggedIn(user) {
     if (historyLink) historyLink.classList.remove("hidden");
     if (adminLink)   adminLink.classList.toggle("hidden", !user.isAdmin);
-    // The links swipe on phones: bring the current page's one into view.
-    document.querySelector(".nav-active")?.scrollIntoView({ block: "nearest", inline: "nearest" });
     if (!authArea)   return;
     authArea.innerHTML = `
-      <span class="user-name">שלום, <a class="username-link" href="/profile.html?user=${encodeURIComponent(user.username)}" title="הפרופיל שלי">${user.username}</a></span>
+      <span class="user-name"><span class="nav-wide">שלום, </span><a class="username-link" dir="auto" href="/profile.html?user=${encodeURIComponent(user.username)}" title="הפרופיל שלי">${user.username}</a></span>
       <button type="button" class="logout-btn" id="navLogout">התנתק</button>`;
     document.getElementById("navLogout").addEventListener("click", () => {
       fetch("/api/auth/logout", { method: "POST" }).then(() => {

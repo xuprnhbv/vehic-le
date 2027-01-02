@@ -42,6 +42,9 @@ public/          static client, served as-is
   auth.js        auth header, account dialog views (login/register/forgot/reset/sent), notices
   history.html   logged-in user's saved rolls, newest first
   leaderboard.html  global leaderboard: today/30d/all-time best rolls, overall score, streaks
+  admin.html     admin dashboard: six views switched by URL hash (#overview, #messages, #users,
+                 #rolls, #popups, #logs); sidebar on desktop, bottom tab bar on phones
+  admin.js       admin dashboard logic: loads each view on open, paged lists, confirm dialog, toasts
   privacy.html   privacy policy (linked from every footer + Google's consent screen); update it
                  when the app starts storing or sharing new user data
 data/app.db      SQLite file, auto-created on first boot (directory + file are gitignored)
