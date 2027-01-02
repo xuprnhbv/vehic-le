@@ -22,6 +22,8 @@ package.json     deps + "npm start" → node server/index.js, engines node>=22.1
 .env.example     config template with all supported keys documented
 server/
   index.js       Express app: session+passport wiring, static, GET /api/roll (+ saves roll)
+  assets.js      serves public/: pages get ?v=<hash> on their js/css (cached forever), pages
+                 themselves cached 5 min in production
   dataset.js     data.gov.il client: cached row count + random-offset record fetch
   scoring.js     all scoring tables/logic + buildRollPayload (the client-ready shape)
   db.js          node:sqlite store — schema bootstrap + all query helpers
@@ -39,6 +41,8 @@ public/          static client, served as-is
   perks.js       shared perk-chip factory + tap-to-show description popover (uses /api/perks)
   announce.js    site popup: fetches /api/announce, renders it, shows once per browser (by id)
   markdown.js    tiny safe markdown → HTML (bold/italic/{color|…}); shared by popup + admin preview
+  shell.js       runs right after the top bar: draws menu + account area from the last known
+                 login (localStorage "nav-user", display only), pre-fetches the menu's pages
   auth.js        auth header, account dialog views (login/register/forgot/reset/sent), notices
   history.html   logged-in user's saved rolls, newest first
   leaderboard.html  global leaderboard: today/30d/all-time best rolls, overall score, streaks

@@ -1,5 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Heebo:wght@400;500;700;900&display=swap");
-
 /* ── Tokens ───────────────────────────────────────────────────────────────── */
 
 :root {
@@ -1126,8 +1124,8 @@ header h1 {
 }
 
 /* Rows arrive like a board being dealt; capped so long tables aren't slow. */
-.row-in { animation: row-in 0.45s calc(min(var(--i, 0), 10) * 35ms) var(--ease-out) backwards; }
-@keyframes row-in { from { opacity: 0; transform: translateX(-28px); } }
+.row-in { animation: row-in 0.25s calc(min(var(--i, 0), 8) * 15ms) var(--ease-out) backwards; }
+@keyframes row-in { from { opacity: 0; transform: translateX(-14px); } }
 
 .save-row td { color: #7dd3fc; font-weight: 600; }
 .save-row { background: rgba(125, 211, 252, 0.06); }
@@ -1166,6 +1164,9 @@ header h1 {
 }
 .roll-breakdown dt { color: var(--muted); white-space: nowrap; }
 .roll-breakdown dd { margin: 0; display: flex; align-items: center; gap: 0.5rem; }
+
+.list-panel { transition: opacity 0.15s; }
+.list-panel[aria-busy="true"] { opacity: 0.55; }
 
 .empty-msg { color: var(--muted); text-align: center; padding: 1.5rem 0; margin: 0; }
 
@@ -1563,7 +1564,8 @@ input[type="number"].ad-input { width: 5rem; font: 600 1.1rem var(--font-num); t
   .rig { view-transition-name: rig; }
 }
 
-::view-transition-group(*) { animation-duration: 0.25s; }
+::view-transition-group(*) { animation-duration: 0.18s; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.1s; }
 
 /* ── Responsive ───────────────────────────────────────────────────────────── */
 

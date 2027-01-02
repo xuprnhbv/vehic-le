@@ -13,6 +13,10 @@
   let btn = null;
   let busy = false;
 
+  // The last state of the bell, so it can be drawn at once instead of shifting the bar.
+  const BELL_KEY = "push-bell";
+  const LABELS = { on: "התראות יומיות פעילות — לחץ לביטול", off: "קבל תזכורת יומית לגלגל" };
+
   const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
   const isStandalone = () =>
     window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
@@ -40,8 +44,10 @@
     return btn;
   }
 
-  function setBtn(on, label) {
+  function setBtn(on) {
     if (!btn) return;
+    const label = on ? LABELS.on : LABELS.off;
+    try { localStorage.setItem(BELL_KEY, on ? "on" : "off"); } catch { /* storage unavailable */ }
     btn.textContent = on ? "🔔" : "🔕";
     btn.title = label;
     btn.setAttribute("aria-label", label);
@@ -61,8 +67,7 @@
     }
     btn.classList.remove("hidden");
     const sub = await currentSubscription();
-    if (sub) setBtn(true, "התראות יומיות פעילות — לחץ לביטול");
-    else setBtn(false, "קבל תזכורת יומית לגלגל");
+    setBtn(Boolean(sub));
   }
 
   async function enable() {
@@ -103,7 +108,7 @@
   }
 
   async function onToggle() {
-    if (busy) return;
+    if (busy || !registration) return;
     busy = true;
     try {
       const sub = await currentSubscription();
@@ -126,7 +131,10 @@
     } catch {
       return;
     }
-    if (!cfg.enabled || !cfg.vapidPublicKey) return;
+    if (!cfg.enabled || !cfg.vapidPublicKey) {
+      btn?.remove(); // drawn from memory, but reminders are off now
+      return;
+    }
     vapidKey = cfg.vapidPublicKey;
     try {
       registration = await navigator.serviceWorker.register("/sw.js");
@@ -157,5 +165,11 @@
     refresh();
   }
 
+  let lastBell = null;
+  try { lastBell = localStorage.getItem(BELL_KEY); } catch { /* storage unavailable */ }
+  if (supported && Shell.user && lastBell && ensureButton()) {
+    setBtn(lastBell === "on");
+    btn.classList.remove("hidden");
+  }
   init();
 })();
