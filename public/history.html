@@ -85,11 +85,11 @@
           showEmpty("יש להתחבר כדי לראות את ההיסטוריה.");
           return;
         }
-        const { rolls, totalScore, streakSavers = 0, saves = [] } = await res.json();
+        const { rolls, totalScore, streakSavers, streakSaversMax, saves = [] } = await res.json();
         const banner = document.getElementById("totalScoreBanner");
         Reveal.countUp(document.getElementById("totalScoreValue"), 0, totalScore, 900, (v) => v.toLocaleString("he-IL"));
         document.getElementById("saversBalance").textContent =
-          `🛡️ ${streakSavers} ${streakSavers === 1 ? "מגן רצף" : "מגיני רצף"} במלאי`;
+          `🛡️ ${streakSavers}/${streakSaversMax} מגיני רצף במלאי`;
         banner.classList.remove("hidden");
         if (!rolls.length) {
           showEmpty("עדיין לא גלגלת. חזור לעמוד הראשי ונסה!");

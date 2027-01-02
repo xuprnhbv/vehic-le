@@ -153,7 +153,7 @@
         const streakEl = document.getElementById("statStreak");
         streakEl.textContent = p.currentStreak > 0 ? `${p.currentStreak} 🔥` : "אין רצף פעיל";
         streakEl.classList.toggle("small", !(p.currentStreak > 0));
-        document.getElementById("statSavers").textContent = `${p.streakSavers ?? 0} 🛡️`;
+        document.getElementById("statSavers").textContent = `${p.streakSavers}/${p.streakSaversMax} 🛡️`;
         document.getElementById("statRolls").textContent = p.rollCount.toLocaleString("he-IL");
         document.getElementById("statAverage").textContent =
           p.averageScore != null

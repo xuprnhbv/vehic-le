@@ -2,6 +2,7 @@ const express = require("express");
 const db = require("./db");
 const { requireAdmin } = require("./auth");
 const { getLogs } = require("./logger");
+const { SAVER_MAX } = require("./scoring");
 
 const router = express.Router();
 
@@ -17,7 +18,7 @@ router.get("/users", (req, res, next) => {
   try {
     const q = String(req.query.q || "").trim();
     const users = q ? db.searchUsers(q) : db.getAllUsers();
-    res.json({ users });
+    res.json({ users, streakSaversMax: SAVER_MAX });
   } catch (err) { next(err); }
 });
 
@@ -35,10 +36,10 @@ router.patch("/users/:id/admin", (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// Streak-saver amounts: a non-zero whole number, bounded so a typo can't add millions.
+// Streak-saver amounts: a non-zero whole number, no larger than the most a user can hold.
 function parseSaverAmount(raw, { allowNegative }) {
   const amount = Number(raw);
-  if (!Number.isInteger(amount) || amount === 0 || Math.abs(amount) > 100) return null;
+  if (!Number.isInteger(amount) || amount === 0 || Math.abs(amount) > SAVER_MAX) return null;
   if (amount < 0 && !allowNegative) return null;
   return amount;
 }
@@ -51,7 +52,7 @@ router.post("/users/:id/streak-savers", (req, res, next) => {
     }
     const amount = parseSaverAmount(req.body.amount, { allowNegative: true });
     if (amount === null) {
-      return res.status(400).json({ error: "הכמות חייבת להיות מספר שלם בין -100 ל-100 (לא 0)" });
+      return res.status(400).json({ error: `הכמות חייבת להיות מספר שלם בין -${SAVER_MAX} ל-${SAVER_MAX} (לא 0)` });
     }
     const streakSavers = db.adjustStreakSavers(userId, amount);
     if (streakSavers === null) return res.status(404).json({ error: "משתמש לא נמצא" });
@@ -64,10 +65,10 @@ router.post("/streak-savers/grant-all", (req, res, next) => {
   try {
     const amount = parseSaverAmount(req.body.amount, { allowNegative: false });
     if (amount === null) {
-      return res.status(400).json({ error: "הכמות חייבת להיות מספר שלם בין 1 ל-100" });
+      return res.status(400).json({ error: `הכמות חייבת להיות מספר שלם בין 1 ל-${SAVER_MAX}` });
     }
     const users = db.grantStreakSaversToAll(amount);
-    console.log(`[admin] ${req.user.username} granted ${amount} streak saver(s) to all ${users} users`);
+    console.log(`[admin] ${req.user.username} granted up to ${amount} streak saver(s) each to ${users} users below the cap`);
     res.json({ ok: true, users });
   } catch (err) { next(err); }
 });

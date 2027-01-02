@@ -1156,7 +1156,9 @@ function streakBonus(streak) {
 // ── Streak savers ───────────────────────────────────────────────────────────
 // Every SAVER_EVERY consecutive rolled days (10, 20, 30, …) awards one streak saver,
 // which is spent automatically to cover a missed day (see settleStreakSavers in db.js).
+// A player holds at most SAVER_MAX at a time; anything beyond that is lost.
 const SAVER_EVERY = 10;
+const SAVER_MAX = 10;
 
 function earnsStreakSaver(streak) {
   return streak > 0 && streak % SAVER_EVERY === 0;
@@ -1238,6 +1240,7 @@ module.exports = {
   getPerkDescriptions,
   streakBonus,
   earnsStreakSaver,
+  SAVER_MAX,
   // Exported for scripts/check-perk-overlaps.js only — still server-side, never reaches public/.
   PLATE_PERKS,
   scorePlate,

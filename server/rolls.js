@@ -5,7 +5,7 @@
 const express = require("express");
 const db = require("./db");
 const { requireAuth } = require("./auth");
-const { getPerkDescriptions, tierFor } = require("./scoring");
+const { getPerkDescriptions, tierFor, SAVER_MAX } = require("./scoring");
 const { buildReactions } = require("./reactions");
 
 const router = express.Router();
@@ -57,6 +57,7 @@ router.get("/me/history", requireAuth, (req, res, next) => {
       rolls: rows,
       totalScore,
       streakSavers: db.getStreakSavers(req.user.id),
+      streakSaversMax: SAVER_MAX,
       saves: db.getUserSaves(req.user.id),
     });
   } catch (err) {
@@ -163,6 +164,7 @@ router.get("/profile/:username", (req, res, next) => {
       perkCounts: db.getUserPerkCounts(user.id),
       currentStreak: db.getLiveStreak(user.id),
       streakSavers: db.getStreakSavers(user.id),
+      streakSaversMax: SAVER_MAX,
       bestRoll: toRoll(db.getUserBestRoll(user.id)),
       todayRoll: toRoll(db.getTodayRoll(user.id)),
     });

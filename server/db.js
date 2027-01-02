@@ -6,7 +6,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { DatabaseSync } = require("node:sqlite"); // built-in (Node >= 22.13 for db.function)
-const { streakBonus, earnsStreakSaver } = require("./scoring");
+const { streakBonus, earnsStreakSaver, SAVER_MAX } = require("./scoring");
 
 const DATA_DIR = path.join(__dirname, "..", "data");
 fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -397,27 +397,42 @@ function getStreakSavers(userId) {
   return db.prepare(`SELECT streak_savers FROM users WHERE id = ?`).get(userId)?.streak_savers ?? 0;
 }
 
-// Free saver for every user when rolling is broken (e.g. data.gov.il is down), at
+// Free saver for every user below the cap when rolling is broken (e.g. data.gov.il is down), at
 // most once per Israel day. Returns true only for the call that actually granted it.
 function grantOutageSaver() {
   const info = db.prepare(`INSERT OR IGNORE INTO outage_grants (day) VALUES (?)`).run(israelToday());
   if (info.changes === 0) return false;
-  db.prepare(`UPDATE users SET streak_savers = streak_savers + 1`).run();
+  grantStreakSaversToAll(1);
   return true;
 }
 
-// Admin adjustment of one user's saver balance. A negative amount takes savers away
-// (floored at 0). Returns the new balance, or null if the user doesn't exist.
+// Admin adjustment of one user's saver balance, kept within 0..SAVER_MAX (a negative
+// amount takes savers away). Returns the new balance, or null if the user doesn't exist.
 function adjustStreakSavers(userId, amount) {
   const info = db
-    .prepare(`UPDATE users SET streak_savers = MAX(0, streak_savers + ?) WHERE id = ?`)
-    .run(amount, userId);
+    .prepare(`UPDATE users SET streak_savers = MIN(?, MAX(0, streak_savers + ?)) WHERE id = ?`)
+    .run(SAVER_MAX, amount, userId);
   return info.changes ? getStreakSavers(userId) : null;
 }
 
-// Admin gift: +amount savers for every user. Returns how many users received it.
+// +amount savers for every user, up to SAVER_MAX each. Returns how many users gained any
+// (those already full are skipped).
 function grantStreakSaversToAll(amount) {
-  return Number(db.prepare(`UPDATE users SET streak_savers = streak_savers + ?`).run(amount).changes);
+  return Number(
+    db.prepare(`UPDATE users SET streak_savers = MIN(?, streak_savers + ?) WHERE streak_savers < ?`)
+      .run(SAVER_MAX, amount, SAVER_MAX).changes
+  );
+}
+
+// Trim balances above SAVER_MAX (held since before the cap existed). Runs on every boot,
+// after the one-time grants below; a no-op once everyone is within the cap. Returns the
+// trimmed users with their old balances, so the caller can log them.
+function trimStreakSavers() {
+  const over = db.prepare(`SELECT id, streak_savers FROM users WHERE streak_savers > ?`).all(SAVER_MAX);
+  if (over.length) {
+    db.prepare(`UPDATE users SET streak_savers = ? WHERE streak_savers > ?`).run(SAVER_MAX, SAVER_MAX);
+  }
+  return over;
 }
 
 // One-time launch grant: savers for streaks built before savers existed — one per full
@@ -536,7 +551,7 @@ function repairDstStreakRolls() {
 function insertRoll(userId, payload) {
   const streak = payload.streak ?? 1;
   const bonus = payload.streakBonus ?? 0;
-  const saverEarned = payload.saverEarned ? 1 : 0;
+  const saverEarned = payload.saverEarned ? 1 : 0; // never set at the cap (see /api/roll)
   const insertStmt = db.prepare(
     `INSERT INTO rolls (user_id, plate_display, score, tier, payload_json, streak, streak_bonus, saver_earned)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
@@ -1019,6 +1034,7 @@ module.exports = {
   grantOutageSaver,
   adjustStreakSavers,
   grantStreakSaversToAll,
+  trimStreakSavers,
   backfillStreakSavers,
   refundDeadStreakSaves,
   repairDstStreakRolls,
